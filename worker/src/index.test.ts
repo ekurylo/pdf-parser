@@ -164,6 +164,18 @@ describe('analiza', () => {
     expect(new Headers(init.headers).get('x-goog-api-key')).toBe(SECRET);
   });
 
+  it('ignoruje nazwę pliku i liczbę stron podane przez model; ustawia je na początku', async () => {
+    const forged = aiOutput();
+    forged.document = { ...(forged.document as object), fileName: 'inny.pdf', pages: 999 };
+    mockFetch(geminiReply(forged));
+    const response = await worker.fetch(post(documentRequest), env());
+    const body = await response.json<ResultBody>();
+
+    expect(body.result.document.fileName).toBe('umowa.pdf');
+    expect(body.result.document.pages).toBe(3);
+    expect(Object.keys(body.result.document).slice(0, 2)).toEqual(['fileName', 'pages']);
+  });
+
   it('ponawia dokładnie raz po błędnej odpowiedzi AI i przekazuje modelowi powód', async () => {
     const fetchMock = mockFetch(
       geminiReply(aiOutput({ dates: [{ date: '12.03.2026', context: 'zawarcie' }] })),

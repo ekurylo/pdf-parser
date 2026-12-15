@@ -164,9 +164,13 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
     );
   }
 
+  // fileName i pages wstawia kod, nie model: ewentualne pola o tych nazwach z odpowiedzi
+  // modelu są odrzucane. Stoją na początku, żeby kolejność pól była jak w briefie.
+  const { fileName: _modelFileName, pages: _modelPages, ...modelDocument } = result.data.document;
+
   return {
     ...result.data,
-    document: { ...result.data.document, fileName: request.fileName, pages: request.pages },
+    document: { fileName: request.fileName, pages: request.pages, ...modelDocument },
     meta: {
       analyzedAt: deps.now().toISOString(),
       model: provider.model,
