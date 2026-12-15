@@ -23,7 +23,7 @@ export const PRIMARY_TIMEOUT_MS = 25_000;
 export const FALLBACK_TIMEOUT_MS = 25_000;
 
 // Gemini na darmowym planie często odpowiada 503 (przeciążenie); krótkie ponowienia zwykle pomagają.
-export const PRIMARY_RETRY_DELAYS_MS = [400, 800] as const;
+export const PRIMARY_RETRY_DELAYS_MS = [1000, 2500] as const;
 
 // Najgorszy przypadek: Gemini 25 s + model zapasowy 25 s i zapas na sieć.
 export const CLIENT_TIMEOUT_MS = 60_000;
