@@ -19,10 +19,10 @@ export function ErrorPanel({ error, canRetry, onRetry, onReset }: ErrorPanelProp
   return (
     <section className="card panel panel--error" role="alert">
       <svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" fill="none">
-        <rect width="44" height="44" rx="12" fill="#FDECEA" />
-        <path d="M22 13.5l10 17H12z" stroke="#A3271B" strokeWidth="2" strokeLinejoin="round" />
-        <path d="M22 20v5" stroke="#A3271B" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="22" cy="27.6" r="1.2" fill="#A3271B" />
+        <rect width="44" height="44" rx="12" fill="#ef44441f" />
+        <path d="M22 13.5l10 17H12z" stroke="#f87171" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M22 20v5" stroke="#f87171" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="22" cy="27.6" r="1.2" fill="#f87171" />
       </svg>
       <div>
         <h1 ref={headingRef} tabIndex={-1} className="panel__title">

@@ -14,7 +14,7 @@ function StepIcon({ status }: { status: StepStatus }) {
   if (status === 'done') {
     return (
       <svg role="img" aria-label="Gotowe" width="22" height="22" viewBox="0 0 22 22" fill="none">
-        <circle cx="11" cy="11" r="11" fill="#0B6B43" />
+        <circle cx="11" cy="11" r="11" fill="#16a34a" />
         <path
           d="M6.5 11.3l3 3 6-6.3"
           stroke="#fff"
@@ -36,10 +36,10 @@ function StepIcon({ status }: { status: StepStatus }) {
         viewBox="0 0 22 22"
         fill="none"
       >
-        <circle cx="11" cy="11" r="9.5" stroke="#C9CED8" strokeWidth="3" />
+        <circle cx="11" cy="11" r="9.5" stroke="#404040" strokeWidth="3" />
         <path
           d="M11 1.5a9.5 9.5 0 0 1 9.5 9.5"
-          stroke="#2545E6"
+          stroke="#ff4c25"
           strokeWidth="3"
           strokeLinecap="round"
         />
@@ -48,7 +48,7 @@ function StepIcon({ status }: { status: StepStatus }) {
   }
   return (
     <svg role="img" aria-label="Oczekuje" width="22" height="22" viewBox="0 0 22 22" fill="none">
-      <circle cx="11" cy="11" r="9.5" stroke="#9AA3B2" strokeWidth="2" strokeDasharray="3 3" />
+      <circle cx="11" cy="11" r="9.5" stroke="#737373" strokeWidth="2" strokeDasharray="3 3" />
     </svg>
   );
 }

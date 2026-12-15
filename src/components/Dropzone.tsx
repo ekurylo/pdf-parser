@@ -40,10 +40,10 @@ export function Dropzone({ onFile, onSample }: DropzoneProps) {
       onDrop={handleDrop}
     >
       <svg aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none">
-        <rect width="48" height="48" rx="12" fill="#EAEEFF" />
+        <rect width="48" height="48" rx="12" fill="#ff70511f" />
         <path
           d="M24 31V18m0 0l-5.5 5.5M24 18l5.5 5.5M15 33h18"
-          stroke="#2545E6"
+          stroke="#ff4c25"
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"

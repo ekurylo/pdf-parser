@@ -39,13 +39,13 @@ function Notices({ result }: ResultViewProps) {
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
         <path
           d="M10 2.5l6 2.3v4.4c0 3.7-2.5 6.9-6 8.3-3.5-1.4-6-4.6-6-8.3V4.8z"
-          stroke="#1730B0"
+          stroke="#60a5fa"
           strokeWidth="1.6"
           strokeLinejoin="round"
         />
         <path
           d="M7.3 10l1.9 1.9 3.5-3.7"
-          stroke="#1730B0"
+          stroke="#60a5fa"
           strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -211,7 +211,7 @@ export function ResultView({ result }: ResultViewProps) {
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path
                 d="M9 3v8m0 0L5.5 7.5M9 11l3.5-3.5M3.5 14.5h11"
-                stroke="#fff"
+                stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
