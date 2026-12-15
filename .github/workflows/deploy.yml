@@ -32,8 +32,11 @@ jobs:
         run: npm test
       - name: Sprawdź konfigurację
         if: github.event_name != 'pull_request'
+        # Wartość przez env, nie wklejana w skrypt — bez ryzyka wstrzyknięcia do powłoki.
+        env:
+          API_URL: ${{ vars.VITE_API_URL }}
         run: |
-          if [ -z "${{ vars.VITE_API_URL }}" ]; then
+          if [ -z "$API_URL" ]; then
             echo "::error::Ustaw zmienną repozytorium VITE_API_URL (adres Workera). Zobacz docs/05-wdrozenie.md."
             exit 1
           fi
