@@ -5,7 +5,7 @@ import { formatAmount, formatBytes, formatPages } from './format';
 import { addToHistory, clearHistory, loadHistory } from './history';
 import { HISTORY_LIMIT, MAX_FILE_BYTES } from './limits';
 import type { AnalysisResult } from './schema';
-import { planChunks, stripRepeatedLines } from './text';
+import { assignScansToChunks, planChunks, stripRepeatedLines } from './text';
 import { validatePdfFile } from './validateFile';
 
 const PDF_HEADER = '%PDF-1.7\n';
@@ -148,5 +148,16 @@ describe('formatowanie i nazwy plików', () => {
   it('buduje bezpieczną nazwę pliku .json', () => {
     expect(jsonFileName('Umowa 14/2026 (final).PDF')).toBe('Umowa-14-2026-final.insight.json');
     expect(jsonFileName('.pdf')).toBe('dokument.insight.json');
+  });
+});
+
+describe('assignScansToChunks', () => {
+  it('dołącza skan do fragmentu, w którym leży jego strona', () => {
+    const chunks = ['[Strona 1]\na\n\n[Strona 2]\nb', '[Strona 4]\nc\n\n[Strona 6]\nd'];
+    const scans = [{ page: 3 }, { page: 5 }, { page: 9 }, { page: 2 }];
+    expect(assignScansToChunks(chunks, scans)).toEqual([
+      [{ page: 2 }],
+      [{ page: 3 }, { page: 5 }, { page: 9 }],
+    ]);
   });
 });

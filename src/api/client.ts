@@ -1,9 +1,7 @@
 import * as z from 'zod';
 import { AppError, type AppErrorCode } from '../lib/errors';
+import { CLIENT_TIMEOUT_MS } from '../lib/limits';
 import { type AnalysisResult, parseAnalysisResult } from '../lib/schema';
-
-/** Ile czekamy na odpowiedź backendu, zanim uznamy, że coś poszło nie tak. */
-const REQUEST_TIMEOUT_MS = 55_000;
 
 const errorBodySchema = z.object({
   error: z.object({ code: z.string(), details: z.string().nullable().optional() }),
@@ -16,6 +14,7 @@ const SERVER_CODES: Record<string, AppErrorCode> = {
   INVALID_REQUEST: 'INVALID_REQUEST',
   PAYLOAD_TOO_LARGE: 'INVALID_REQUEST',
   SERVER_MISCONFIGURED: 'AI_UNAVAILABLE',
+  INTERNAL_ERROR: 'UNKNOWN',
 };
 
 function apiUrl(): string {
@@ -44,7 +43,7 @@ async function readError(response: Response): Promise<AppError> {
  */
 export async function postAnalyze(body: unknown, signal: AbortSignal): Promise<AnalysisResult> {
   const url = apiUrl();
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(CLIENT_TIMEOUT_MS);
 
   let response: Response;
   try {

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { formatDateTime, formatPages } from '../lib/format';
 import type { HistoryEntry } from '../lib/history';
 import { HISTORY_LIMIT } from '../lib/limits';
@@ -12,17 +13,27 @@ interface HistoryListProps {
 
 /** F-09: ostatnie analizy zapisane lokalnie w przeglądarce. */
 export function HistoryList({ entries, onOpen, onClear }: HistoryListProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   return (
     <section id="historia" aria-labelledby="historia-naglowek" className="history">
       <div className="history__header">
         <div className="history__heading">
-          <h2 id="historia-naglowek" className="h2">
+          <h2 id="historia-naglowek" ref={headingRef} tabIndex={-1} className="h2">
             Historia analiz
           </h2>
           <span className="label">zapisana tylko w tej przeglądarce</span>
         </div>
         {entries.length > 0 && (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClear}>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => {
+              onClear();
+              // Przycisk znika razem z listą — fokus zostaje w tej sekcji.
+              headingRef.current?.focus();
+            }}
+          >
             Wyczyść historię
           </button>
         )}

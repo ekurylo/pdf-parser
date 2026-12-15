@@ -96,7 +96,7 @@ export function useAnalysis(onDone: (result: AnalysisResult) => void): UseAnalys
         if (job.extracted === null) {
           await validatePdfFile(job.file);
           const { extractPdf } = await import('./pdf');
-          job.extracted = await extractPdf(job.file);
+          job.extracted = await extractPdf(job.file, controller.signal);
         }
         // Po anulowaniu rzuca wyjątek, który niżej świadomie ignorujemy.
         controller.signal.throwIfAborted();

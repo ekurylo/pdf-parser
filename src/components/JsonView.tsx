@@ -13,7 +13,8 @@ interface JsonViewProps {
 export function JsonView({ text, label }: JsonViewProps) {
   const lines = text.split('\n');
   return (
-    <pre className="code" translate="no" tabIndex={0} aria-label={label}>
+    // role="region": przewijany blok dostępny z klawiatury musi mieć rolę, by nazwa była czytana.
+    <pre className="code" translate="no" tabIndex={0} role="region" aria-label={label}>
       {lines.map((line, lineIndex) => (
         // Wiersze nie zmieniają kolejności, więc indeks jest stabilnym kluczem.
         <span key={lineIndex} className="code__line">

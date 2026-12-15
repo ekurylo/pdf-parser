@@ -55,3 +55,9 @@ describe('noOrphans', () => {
     expect(noOrphans('data i')).toBe('data i');
   });
 });
+
+describe('noOrphans — kilka jednoliterowych słów z rzędu', () => {
+  it('przykleja każde z nich', () => {
+    expect(noOrphans('a i w domu')).toBe('a i w domu');
+  });
+});

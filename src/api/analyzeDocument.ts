@@ -1,7 +1,7 @@
 import { CHUNK_CHARS, MAX_SCAN_PAGES } from '../lib/limits';
 import type { ExtractedPdf } from '../lib/pdf';
 import type { AnalysisResult } from '../lib/schema';
-import { planChunks } from '../lib/text';
+import { assignScansToChunks, planChunks } from '../lib/text';
 import { postAnalyze } from './client';
 
 export interface AnalyzeProgress {
@@ -60,10 +60,11 @@ export async function analyzeDocument(
 
   const total = chunks.length + 1;
   const partials: AnalysisResult[] = [];
+  // Każdy skan idzie raz, razem z fragmentem, w którym leży jego strona.
+  const imagesPerChunk = assignScansToChunks(chunks, scanImages);
   for (const [index, text] of chunks.entries()) {
     onProgress({ current: index + 1, total });
-    // Skany dołączamy tylko do pierwszego fragmentu, żeby nie wysyłać ich wielokrotnie.
-    const images = index === 0 ? scanImages : [];
+    const images = imagesPerChunk[index] ?? [];
     partials.push(
       await postAnalyze(
         { mode: 'chunk', fileName, pages, text, images, part: index + 1, parts: chunks.length },

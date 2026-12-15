@@ -6,5 +6,6 @@ const NBSP = ' ';
  * dane w JSON zostają bez zmian.
  */
 export function noOrphans(text: string): string {
-  return text.replace(/(^|[\s(„"])([aiouwzAIOUWZ]) (?=\S)/g, `$1$2${NBSP}`);
+  // Lookbehind nie „zjada" spacji, więc działa też dla kilku takich słów z rzędu („a i w domu").
+  return text.replace(/(?<=^|[\s(„"])([aiouwzAIOUWZ]) (?=\S)/g, `$1${NBSP}`);
 }

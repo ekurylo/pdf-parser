@@ -36,6 +36,27 @@ export interface ChunkPlan {
  * F-08: dzieli dokument na fragmenty. Tniemy na granicach stron (a bardzo długie strony
  * dodatkowo na kawałki), każda strona dostaje znacznik [Strona N].
  */
+/**
+ * F-08 + F-10: przypisuje obraz zeskanowanej strony do fragmentu, w którym leży ta strona.
+ * Skan nie ma tekstu, więc nie ma też znacznika [Strona N] — liczy się zakres stron
+ * fragmentu: obraz trafia do pierwszego fragmentu, który kończy się na tej stronie lub dalej.
+ */
+export function assignScansToChunks<T extends { page: number }>(
+  chunks: string[],
+  scans: T[],
+): T[][] {
+  const lastPages = chunks.map((chunk) => {
+    const pages = [...chunk.matchAll(/\[Strona (\d+)\]/g)].map((match) => Number(match[1]));
+    return pages.length > 0 ? Math.max(...pages) : 0;
+  });
+  const assigned: T[][] = chunks.map(() => []);
+  for (const scan of scans) {
+    const index = lastPages.findIndex((lastPage) => lastPage >= scan.page);
+    assigned[index === -1 ? chunks.length - 1 : index]?.push(scan);
+  }
+  return assigned;
+}
+
 export function planChunks(
   pageTexts: string[],
   chunkChars = CHUNK_CHARS,

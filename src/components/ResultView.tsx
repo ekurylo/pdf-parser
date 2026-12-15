@@ -21,8 +21,9 @@ function Chips({ items, mono = false }: { items: string[]; mono?: boolean }) {
   if (items.length === 0) return <EmptyValue />;
   return (
     <ul className="chips">
-      {items.map((item) => (
-        <li key={item} className={mono ? 'chip chip--mono' : 'chip'}>
+      {items.map((item, index) => (
+        // Model może zwrócić powtórzone pozycje — sam tekst nie jest unikalnym kluczem.
+        <li key={`${index}-${item}`} className={mono ? 'chip chip--mono' : 'chip'}>
           {item}
         </li>
       ))}
@@ -61,8 +62,8 @@ function Notices({ result }: ResultViewProps) {
   if (notices.length === 0) return null;
   return (
     <ul className="note note--info">
-      {notices.map((notice) => (
-        <li key={notice}>{noOrphans(notice)}</li>
+      {notices.map((notice, index) => (
+        <li key={`${index}-${notice}`}>{noOrphans(notice)}</li>
       ))}
     </ul>
   );
@@ -108,8 +109,8 @@ function DataView({ result }: ResultViewProps) {
 
       <Section title="Kluczowe punkty" count={result.keyPoints.length}>
         <ul className="points">
-          {result.keyPoints.map((point) => (
-            <li key={point}>{noOrphans(point)}</li>
+          {result.keyPoints.map((point, index) => (
+            <li key={`${index}-${point}`}>{noOrphans(point)}</li>
           ))}
         </ul>
       </Section>
@@ -184,6 +185,14 @@ export function ResultView({ result }: ResultViewProps) {
   const [view, setView] = useState<View>('data');
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const copyTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
   const { document: doc } = result;
 
   useEffect(() => {
@@ -197,7 +206,9 @@ export function ResultView({ result }: ResultViewProps) {
     } catch {
       setCopyState('failed');
     }
-    window.setTimeout(() => {
+    // Kolejny klik zaczyna odliczanie od nowa, zamiast dać się skasować staremu timerowi.
+    window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
       setCopyState('idle');
     }, 2500);
   }

@@ -19,15 +19,19 @@ export function ErrorPanel({ error, fileName, canRetry, onRetry, onReset }: Erro
   }, []);
 
   return (
-    <section className="panel dialog" role="alert">
+    // Fokus trafia na tytuł (czytnik go odczyta), a treść ogłasza osobny alert —
+    // bez przycisków i bez czytania tego samego dwa razy.
+    <section className="panel dialog" aria-labelledby="blad-tytul">
       {fileName !== null && <FileRow name={fileName} />}
       <div className="dialog__body">
         <div className="dialog__text">
           <p className="micro micro--error">Błąd</p>
-          <h1 ref={headingRef} tabIndex={-1} className="h2">
+          <h1 id="blad-tytul" ref={headingRef} tabIndex={-1} className="h2">
             {error.title}
           </h1>
-          <p className="dialog__message">{error.message}</p>
+          <p className="dialog__message" role="alert">
+            {error.message}
+          </p>
         </div>
         <p className="details">
           <span className="visually-hidden">Szczegóły: </span>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dropzone } from './components/Dropzone';
 import { ErrorPanel } from './components/ErrorPanel';
 import { Header } from './components/Header';
@@ -9,29 +9,83 @@ import { ResultView } from './components/ResultView';
 import { SamplePreview } from './components/SamplePreview';
 import { addToHistory, clearHistory, loadHistory } from './lib/history';
 import type { AnalysisResult } from './lib/schema';
-import { useAnalysis } from './lib/useAnalysis';
+import { type AnalysisState, useAnalysis } from './lib/useAnalysis';
 
 const SAMPLE_FILE_NAME = 'przykladowa-oferta.pdf';
 
 export function App() {
   const [history, setHistory] = useState(loadHistory);
   const [sampleError, setSampleError] = useState(false);
+  const [samplePending, setSamplePending] = useState(false);
+  const sampleAbortRef = useRef<AbortController | null>(null);
+  const heroRef = useRef<HTMLHeadingElement>(null);
+  const previousStatus = useRef<AnalysisState['status']>('idle');
 
   const handleDone = useCallback((result: AnalysisResult) => {
     setHistory(addToHistory(result));
   }, []);
   const { state, start, retry, cancel, show, canRetry } = useAnalysis(handleDone);
 
-  async function startSample() {
+  // Powrót do ekranu startowego (Anuluj, Nowa analiza, Wybierz inny plik) usuwa przycisk,
+  // który miał fokus — przenosimy go na nagłówek, żeby nie spadł na <body>.
+  useEffect(() => {
+    if (state.status === 'idle' && previousStatus.current !== 'idle') heroRef.current?.focus();
+    previousStatus.current = state.status;
+  }, [state.status]);
+
+  useEffect(
+    () => () => {
+      sampleAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  /** Każda inna akcja unieważnia trwające pobieranie przykładu i stary komunikat o nim. */
+  function dropSample() {
+    sampleAbortRef.current?.abort();
+    sampleAbortRef.current = null;
+    setSamplePending(false);
     setSampleError(false);
+  }
+
+  function startFile(file: File) {
+    dropSample();
+    start(file);
+  }
+
+  function openFromHistory(result: AnalysisResult) {
+    dropSample();
+    show(result);
+  }
+
+  function reset() {
+    dropSample();
+    cancel();
+  }
+
+  async function startSample() {
+    if (samplePending) return;
+    dropSample();
+    const controller = new AbortController();
+    sampleAbortRef.current = controller;
+    setSamplePending(true);
     try {
       // BASE_URL uwzględnia podkatalog GitHub Pages (/<repo>/).
-      const response = await fetch(`${import.meta.env.BASE_URL}sample/${SAMPLE_FILE_NAME}`);
+      const response = await fetch(`${import.meta.env.BASE_URL}sample/${SAMPLE_FILE_NAME}`, {
+        signal: controller.signal,
+      });
       if (!response.ok) throw new Error('sample');
       const blob = await response.blob();
+      // Użytkownik w międzyczasie wybrał własny plik albo otworzył wynik z historii.
+      controller.signal.throwIfAborted();
       start(new File([blob], SAMPLE_FILE_NAME, { type: 'application/pdf' }));
     } catch {
-      setSampleError(true);
+      if (!controller.signal.aborted) setSampleError(true);
+    } finally {
+      if (sampleAbortRef.current === controller) {
+        sampleAbortRef.current = null;
+        setSamplePending(false);
+      }
     }
   }
 
@@ -40,12 +94,12 @@ export function App() {
       <a className="skip-link" href="#tresc">
         Przejdź do treści
       </a>
-      <Header showNewAnalysis={state.status !== 'idle'} onNewAnalysis={cancel} />
+      <Header showNewAnalysis={state.status !== 'idle'} onNewAnalysis={reset} />
       <main id="tresc" className={`wrap main main--${state.status}`}>
         {state.status === 'idle' && (
           <>
             <div className="hero">
-              <h1 className="h1">
+              <h1 ref={heroRef} tabIndex={-1} className="h1">
                 Zamień PDF w{'\u00a0'}podsumowanie i{'\u00a0'}dane JSON
               </h1>
               <p className="lead">
@@ -54,7 +108,11 @@ export function App() {
               </p>
             </div>
             <div className="start">
-              <Dropzone onFile={start} onSample={() => void startSample()} />
+              <Dropzone
+                onFile={startFile}
+                onSample={() => void startSample()}
+                samplePending={samplePending}
+              />
               <SamplePreview />
             </div>
             {sampleError && (
@@ -65,26 +123,27 @@ export function App() {
             <PrivacyNotice />
             <HistoryList
               entries={history}
-              onOpen={show}
+              onOpen={openFromHistory}
               onClear={() => {
                 setHistory(clearHistory());
               }}
             />
           </>
         )}
-        {state.status === 'working' && <ProgressPanel state={state} onCancel={cancel} />}
+        {state.status === 'working' && <ProgressPanel state={state} onCancel={reset} />}
         {state.status === 'error' && (
           <ErrorPanel
             error={state.error}
             fileName={state.fileName}
             canRetry={canRetry}
             onRetry={retry}
-            onReset={cancel}
+            onReset={reset}
           />
         )}
         {state.status === 'done' && <ResultView result={state.result} />}
       </main>
-      <footer className="wrap footer">
+      {/* Na telefonie wynik ma przyklejony pasek akcji — stopka rezerwuje pod nim miejsce. */}
+      <footer className={state.status === 'done' ? 'wrap footer footer--above-bar' : 'wrap footer'}>
         <p>
           PDF Insight, zadanie rekrutacyjne. Wyniki generuje model AI; zweryfikuj je przed użyciem.
         </p>

@@ -49,30 +49,34 @@ function StepIcon({ status }: { status: StepStatus }) {
   }
   return (
     <svg role="img" aria-label="Oczekuje" width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <circle cx="10" cy="10" r="9.25" stroke="#525252" strokeWidth="1.5" />
+      <circle cx="10" cy="10" r="9.25" stroke="#737373" strokeWidth="1.5" />
     </svg>
   );
 }
 
-function useElapsedSeconds(): number {
-  const [seconds, setSeconds] = useState(0);
+/** Sekundy od rozpoczęcia bieżącego kroku; zmiana `stepKey` zeruje licznik. */
+function useElapsedSeconds(stepKey: string): number {
+  const [now, setNow] = useState(() => Date.now());
+  const [start, setStart] = useState(() => ({ key: stepKey, at: Date.now() }));
+  // Nowy krok = nowy punkt startu (wzorzec „stan zależny od propsów", bez efektu).
+  if (start.key !== stepKey) setStart({ key: stepKey, at: now });
+
   useEffect(() => {
-    const startedAt = Date.now();
     const timer = window.setInterval(() => {
-      setSeconds(Math.floor((Date.now() - startedAt) / 1000));
+      setNow(Date.now());
     }, 1000);
     return () => {
       window.clearInterval(timer);
     };
   }, []);
-  return seconds;
+  return Math.max(0, Math.floor((now - start.at) / 1000));
 }
 
 /** F-06: stan ładowania z opisem, co się właśnie dzieje. */
 export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const elapsed = useElapsedSeconds();
   const reading = state.step === 'reading';
+  const elapsed = useElapsedSeconds(state.step);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -103,7 +107,7 @@ export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
   ];
 
   return (
-    <section className="panel dialog dialog--delayed" aria-busy="true">
+    <section className="panel dialog dialog--delayed">
       <div className="bar" role="progressbar" aria-label="Postęp analizy">
         <div className="bar__fill" />
       </div>
@@ -120,18 +124,25 @@ export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
         <h1 ref={headingRef} tabIndex={-1} className="h2">
           Analizujemy dokument…
         </h1>
-        <ol className="steps progress-steps" aria-live="polite">
-          {steps.map((step) => (
-            <li
-              key={step.label}
-              className={`steps__item steps__item--${step.status} progress-steps__item--${step.status}`}
-            >
+        <ol className="steps">
+          {steps.map((step, index) => (
+            // Klucz = pozycja kroku: zmiana etykiety („część 1 z 3" → „2 z 3") nie montuje go od nowa.
+            <li key={index} className={`steps__item steps__item--${step.status}`}>
               <StepIcon status={step.status} />
               <span>{step.label}</span>
-              {step.detail !== null && <span className="steps__detail">{step.detail}</span>}
+              {step.detail !== null && (
+                // Licznik zmienia się co sekundę — czytniki ekranu go pomijają.
+                <span className="steps__detail" aria-hidden={step.detail === timer}>
+                  {step.detail}
+                </span>
+              )}
             </li>
           ))}
         </ol>
+        {/* Osobny region ogłasza tylko zmianę kroku, nie każdą sekundę. */}
+        <p className="visually-hidden" aria-live="polite">
+          {steps.find((step) => step.status === 'active')?.label}
+        </p>
         <p className="label">
           Zwykle trwa to 10–20 sekund. Do modelu trafia tylko treść dokumentu: tekst i obrazy
           zeskanowanych stron.

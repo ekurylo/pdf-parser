@@ -63,13 +63,15 @@ function isPasswordError(error: unknown): boolean {
  * F-02 + F-10: czyta tekst z PDF w przeglądarce (plik nie opuszcza urządzenia jako PDF)
  * i przygotowuje obrazy zeskanowanych stron.
  */
-export async function extractPdf(file: File): Promise<ExtractedPdf> {
+export async function extractPdf(file: File, signal?: AbortSignal): Promise<ExtractedPdf> {
   // pdf.js ładujemy dopiero po wybraniu pliku — strona startowa pozostaje lekka.
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   // Adres workera generuje Vite, więc uwzględnia `base` wymagane przez GitHub Pages.
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-  const loadingTask = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  const data = await file.arrayBuffer();
+  signal?.throwIfAborted();
+  const loadingTask = pdfjs.getDocument({ data });
   let pdf: PDFDocumentProxy;
   try {
     pdf = await loadingTask.promise;
@@ -84,6 +86,8 @@ export async function extractPdf(file: File): Promise<ExtractedPdf> {
     const scanImages: PageImage[] = [];
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      // „Anuluj" przerywa odczyt między stronami; finally niżej zatrzymuje worker pdf.js.
+      signal?.throwIfAborted();
       const page = await pdf.getPage(pageNumber);
       const text = await readPageText(page);
       const isScan = text.replace(/\s/g, '').length < SCAN_TEXT_THRESHOLD;
@@ -105,6 +109,7 @@ export async function extractPdf(file: File): Promise<ExtractedPdf> {
     }
     return { fileName: file.name, pages: pdf.numPages, pageTexts, scanPages, scanImages };
   } catch (error) {
+    if (signal?.aborted === true) throw error;
     throw error instanceof AppError ? error : new AppError('PDF_UNREADABLE');
   } finally {
     // Zwalnia pamięć i zatrzymuje worker pdf.js.
