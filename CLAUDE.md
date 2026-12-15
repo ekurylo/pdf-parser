@@ -48,6 +48,9 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 - Reguła `react-hooks/refs`: nie czytaj `ref.current` podczas renderowania.
 - `Intl.NumberFormat('pl-PL')` nie grupuje liczb czterocyfrowych bez `useGrouping: 'always'`.
 - `wrangler dev` z bindingiem `ai` wymaga zalogowania do Cloudflare.
+- Schemat używa `z.object` (usuwa nieznane pola). Nowe pole wyniku trzeba DODAĆ do schematu, inaczej
+  zniknie po walidacji — także z historii w `localStorage`.
+- Treść błędów dostawcy AI nie może trafić do `ApiError.details` (to idzie do przeglądarki).
 
 ## Definicja ukończenia zmiany
 

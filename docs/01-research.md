@@ -66,17 +66,17 @@ Ryzyka Gemini i zabezpieczenia:
 
 ## 4. Stos technologiczny (wersje z npm, 2026-12-15)
 
-| Element     | Wybór                                   | Uwaga                                                                                               |
-| ----------- | --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Frontend    | React 19 + Vite 8 + TypeScript 6 strict | TypeScript 7 odrzucony: `typescript-eslint` 8 wymaga `< 6.1`                                        |
-| PDF         | `pdfjs-dist` 6 (build `legacy`)         | Build nowoczesny używa API bez polyfilli; worker importowany przez `?url`                           |
-| Walidacja   | Zod 4                                   | `z.looseObject` = „pola można dodawać", `z.iso.date()` = realne daty kalendarza                     |
-| Backend     | Cloudflare Workers (plan darmowy)       | 100 tys. żądań/dzień; czas oczekiwania na `fetch` nie liczy się do CPU                              |
-| Limit żądań | Rate Limiting binding (`ratelimits`)    | Okres 10 lub 60 s; dostępność na planie darmowym **[do weryfikacji]**                               |
-| Style       | Zwykły CSS + zmienne                    | Jeden plik, zero zależności, łatwy do wyjaśnienia                                                   |
-| Fonty       | `@fontsource-variable/*`                | Hostowane lokalnie — brak zapytań do Google Fonts                                                   |
-| Testy       | Vitest 5 (+ jsdom)                      | Schemat, limity, CORS, ponowna próba, prompt injection                                              |
-| CI/CD       | GitHub Actions                          | `checkout@v7`, `setup-node@v7`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5` |
+| Element     | Wybór                                   | Uwaga                                                                                                                         |
+| ----------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Frontend    | React 19 + Vite 8 + TypeScript 6 strict | TypeScript 7 odrzucony: `typescript-eslint` 8 wymaga `< 6.1`                                                                  |
+| PDF         | `pdfjs-dist` 6 (build `legacy`)         | Build nowoczesny używa API bez polyfilli; worker importowany przez `?url`                                                     |
+| Walidacja   | Zod 4                                   | `z.object` usuwa pola spoza schematu (dodatkowe pola deklarujemy jawnie, np. `meta`), `z.iso.date()` = realne daty kalendarza |
+| Backend     | Cloudflare Workers (plan darmowy)       | 100 tys. żądań/dzień; czas oczekiwania na `fetch` nie liczy się do CPU                                                        |
+| Limit żądań | Rate Limiting binding (`ratelimits`)    | Okres 10 lub 60 s; dostępność na planie darmowym **[do weryfikacji]**                                                         |
+| Style       | Zwykły CSS + zmienne                    | Jeden plik, zero zależności, łatwy do wyjaśnienia                                                                             |
+| Fonty       | `@fontsource-variable/*`                | Hostowane lokalnie — brak zapytań do Google Fonts                                                                             |
+| Testy       | Vitest 5 (+ jsdom)                      | Schemat, limity, CORS, ponowna próba, prompt injection                                                                        |
+| CI/CD       | GitHub Actions                          | `checkout@v7`, `setup-node@v7`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`                           |
 
 ### Pułapki GitHub Pages (z briefu) — jak je rozwiązujemy
 

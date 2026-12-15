@@ -67,8 +67,13 @@ Szczegóły: [research](docs/01-research.md) · [specyfikacja](docs/02-spec.md) 
 
 - Klucz API istnieje wyłącznie jako sekret Workera (`wrangler secret put`) — nie ma go w kodzie,
   w buildzie frontendu ani w historii Git.
-- CORS ograniczony do domeny demo; żądania bez nagłówka `Origin` są odrzucane.
-- Limity: 10 żądań/min na IP, rozmiar pliku (10 MB), rozmiar żądania, długość tekstu, liczba fragmentów.
+- CORS ograniczony do domeny demo; żądania bez nagłówka `Origin` są odrzucane. CORS chroni przed
+  innymi stronami w przeglądarce, ale skrypt może podrobić `Origin` — dlatego kwotę AI chronią limity.
+- Limity: 5 żądań/min na IP i 12 żądań/min łącznie, rozmiar pliku (10 MB), rozmiar żądania (czytany
+  strumieniowo, z przerwaniem po limicie), długość tekstu — także w trybie łączenia fragmentów — liczba
+  fragmentów i obrazów.
+- Do odpowiedzi API nie trafia treść błędów dostawcy AI; pola spoza schematu dopisane przez model są
+  usuwane przy walidacji, zanim wynik zobaczy użytkownik.
 - Prompt injection: treść PDF jest przekazywana jako dane w losowo oznaczonym bloku; model ma
   zakaz wykonywania poleceń z dokumentu; wykrytą próbę pokazujemy użytkownikowi.
 - Brak `dangerouslySetInnerHTML`; wszystko, co pochodzi z PDF, React renderuje jako tekst.
@@ -119,6 +124,12 @@ Wdrożenie krok po kroku: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
 ## Znane ograniczenia
 
 - **Darmowe limity API.** Przy dużym ruchu analiza może chwilowo zwrócić błąd „zbyt wiele żądań".
+  Limit dzienny nie jest liczony po naszej stronie (wymagałby bazy danych): uporczywe nadużycie z wielu
+  adresów IP może wyczerpać dzienną kwotę dostawcy do jej odnowienia.
+- **Liczba zdań podsumowania** jest liczona w przybliżeniu (skróty typu „r." czy „S.A.") — wynik spoza
+  3–5 zdań dostaje ostrzeżenie, a nie odrzucenie.
+- **Model zapasowy** dostaje maks. 30 tys. znaków tekstu i nie czyta skanów; dokument złożony
+  wyłącznie ze skanów wymaga modelu głównego.
 - **Dane na darmowym planie dostawcy** mogą być wykorzystywane do ulepszania jego usług — nie wgrywaj
   dokumentów poufnych.
 - **Skany:** odczytujemy maks. 3 zeskanowane strony na dokument; model zapasowy nie czyta obrazów.
