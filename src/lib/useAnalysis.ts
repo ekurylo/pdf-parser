@@ -19,7 +19,7 @@ export type AnalysisState =
       progress: AnalyzeProgress | null;
     }
   | { status: 'done'; result: AnalysisResult }
-  | { status: 'error'; error: AppError };
+  | { status: 'error'; error: AppError; fileName: string | null };
 
 type Action =
   | { type: 'started'; fileName: string; fileSize: number }
@@ -50,7 +50,11 @@ function reducer(state: AnalysisState, action: Action): AnalysisState {
     case 'done':
       return { status: 'done', result: action.result };
     case 'failed':
-      return { status: 'error', error: action.error };
+      return {
+        status: 'error',
+        error: action.error,
+        fileName: state.status === 'working' ? state.fileName : null,
+      };
     case 'reset':
       return { status: 'idle' };
   }

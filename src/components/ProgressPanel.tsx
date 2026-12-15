@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatBytes, formatPages } from '../lib/format';
 import type { AnalysisState } from '../lib/useAnalysis';
+import { FileRow } from './FileRow';
 
 type WorkingState = Extract<AnalysisState, { status: 'working' }>;
 type StepStatus = 'done' | 'active' | 'pending';
@@ -13,12 +14,12 @@ interface ProgressPanelProps {
 function StepIcon({ status }: { status: StepStatus }) {
   if (status === 'done') {
     return (
-      <svg role="img" aria-label="Gotowe" width="22" height="22" viewBox="0 0 22 22" fill="none">
-        <circle cx="11" cy="11" r="11" fill="#16a34a" />
+      <svg role="img" aria-label="Gotowe" width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="9.25" stroke="#4ade80" strokeWidth="1.5" />
         <path
-          d="M6.5 11.3l3 3 6-6.3"
-          stroke="#fff"
-          strokeWidth="2"
+          d="M6.3 10.3l2.5 2.5 5-5.3"
+          stroke="#4ade80"
+          strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -31,24 +32,24 @@ function StepIcon({ status }: { status: StepStatus }) {
         role="img"
         aria-label="W toku"
         className="spinner"
-        width="22"
-        height="22"
-        viewBox="0 0 22 22"
+        width="20"
+        height="20"
+        viewBox="0 0 20 20"
         fill="none"
       >
-        <circle cx="11" cy="11" r="9.5" stroke="#404040" strokeWidth="3" />
+        <circle cx="10" cy="10" r="8.5" stroke="#404040" strokeWidth="2" />
         <path
-          d="M11 1.5a9.5 9.5 0 0 1 9.5 9.5"
+          d="M10 1.5a8.5 8.5 0 018.5 8.5"
           stroke="#ff4c25"
-          strokeWidth="3"
+          strokeWidth="2"
           strokeLinecap="round"
         />
       </svg>
     );
   }
   return (
-    <svg role="img" aria-label="Oczekuje" width="22" height="22" viewBox="0 0 22 22" fill="none">
-      <circle cx="11" cy="11" r="9.5" stroke="#737373" strokeWidth="2" strokeDasharray="3 3" />
+    <svg role="img" aria-label="Oczekuje" width="20" height="20" viewBox="0 0 20 20" fill="none">
+      <circle cx="10" cy="10" r="9.25" stroke="#525252" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -77,51 +78,65 @@ export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
     headingRef.current?.focus();
   }, []);
 
-  const readLabel =
+  const readDetail =
     state.pages === null
-      ? 'Odczyt tekstu z dokumentu'
-      : `Odczytano tekst: ${formatPages(state.pages)}${
-          state.scanPages > 0 ? ` (w tym skany: ${state.scanPages})` : ''
-        }`;
+      ? null
+      : `${formatPages(state.pages)}${state.scanPages > 0 ? ` · skany: ${state.scanPages}` : ''}`;
   const fragments =
     state.progress !== null && state.progress.total > 1
       ? ` — część ${state.progress.current} z ${state.progress.total}`
       : '';
+  const timer = `${elapsed}\u00a0s`;
 
-  const steps: { label: string; status: StepStatus }[] = [
-    { label: readLabel, status: reading ? 'active' : 'done' },
-    { label: `Analiza AI${fragments}`, status: reading ? 'pending' : 'active' },
-    { label: 'Sprawdzenie zgodności ze schematem', status: 'pending' },
+  const steps: { label: string; detail: string | null; status: StepStatus }[] = [
+    {
+      label: state.pages === null ? 'Odczyt tekstu z dokumentu' : 'Odczytano tekst',
+      detail: reading ? timer : readDetail,
+      status: reading ? 'active' : 'done',
+    },
+    {
+      label: `Analiza AI${fragments}`,
+      detail: reading ? null : timer,
+      status: reading ? 'pending' : 'active',
+    },
+    { label: 'Sprawdzenie zgodności ze schematem', detail: null, status: 'pending' },
   ];
 
   return (
-    <section className="card panel" aria-busy="true">
-      <div>
-        <p className="mono-label">
-          {state.fileName} · {formatBytes(state.fileSize)}
-        </p>
-        <h1 ref={headingRef} tabIndex={-1} className="panel__title">
+    <section className="panel dialog dialog--delayed" aria-busy="true">
+      <div className="bar" role="progressbar" aria-label="Postęp analizy">
+        <div className="bar__fill" />
+      </div>
+      <FileRow
+        name={state.fileName}
+        size={formatBytes(state.fileSize)}
+        action={
+          <button type="button" className="btn btn--secondary btn--sm" onClick={onCancel}>
+            Anuluj
+          </button>
+        }
+      />
+      <div className="dialog__body">
+        <h1 ref={headingRef} tabIndex={-1} className="h2">
           Analizujemy dokument…
         </h1>
+        <ol className="steps progress-steps" aria-live="polite">
+          {steps.map((step) => (
+            <li
+              key={step.label}
+              className={`steps__item steps__item--${step.status} progress-steps__item--${step.status}`}
+            >
+              <StepIcon status={step.status} />
+              <span>{step.label}</span>
+              {step.detail !== null && <span className="steps__detail">{step.detail}</span>}
+            </li>
+          ))}
+        </ol>
+        <p className="label">
+          Zwykle trwa to 10–20 sekund. Do modelu trafia tylko treść dokumentu: tekst i obrazy
+          zeskanowanych stron.
+        </p>
       </div>
-      <div className="progress" role="progressbar" aria-label="Postęp analizy">
-        <div className="progress__bar" />
-      </div>
-      <ol className="progress-steps" aria-live="polite">
-        {steps.map((step) => (
-          <li
-            key={step.label}
-            className={`progress-steps__item progress-steps__item--${step.status}`}
-          >
-            <StepIcon status={step.status} />
-            <span>{step.label}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="panel__hint">Zwykle trwa to 10–20 sekund. Minęło: {elapsed} s.</p>
-      <button type="button" className="btn btn--secondary btn--start" onClick={onCancel}>
-        Anuluj
-      </button>
     </section>
   );
 }

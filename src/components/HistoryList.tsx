@@ -1,6 +1,8 @@
 import { formatDateTime, formatPages } from '../lib/format';
 import type { HistoryEntry } from '../lib/history';
+import { HISTORY_LIMIT } from '../lib/limits';
 import type { AnalysisResult } from '../lib/schema';
+import { ChevronIcon } from './icons';
 
 interface HistoryListProps {
   entries: HistoryEntry[];
@@ -13,40 +15,42 @@ export function HistoryList({ entries, onOpen, onClear }: HistoryListProps) {
   return (
     <section id="historia" aria-labelledby="historia-naglowek" className="history">
       <div className="history__header">
-        <h2 id="historia-naglowek" className="section-title">
-          Historia analiz
-        </h2>
+        <div className="history__heading">
+          <h2 id="historia-naglowek" className="h2">
+            Historia analiz
+          </h2>
+          <span className="label">zapisana tylko w tej przeglądarce</span>
+        </div>
         {entries.length > 0 && (
-          <button type="button" className="btn btn--ghost" onClick={onClear}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClear}>
             Wyczyść historię
           </button>
         )}
       </div>
       {entries.length === 0 ? (
-        <div className="card empty">
-          <strong>Nie masz jeszcze żadnych analiz</strong>
-          <span>
-            Ostatnie wyniki zapiszemy lokalnie w tej przeglądarce — nie trafiają na serwer.
-          </span>
-        </div>
+        <p className="history__empty">
+          Nie masz jeszcze żadnych analiz. Ostatnie {HISTORY_LIMIT} wyników zapiszemy tylko w tej
+          przeglądarce.
+        </p>
       ) : (
-        <ul className="history__list">
+        <ul className="panel rows">
           {entries.map((entry) => (
             <li key={entry.id}>
               <button
                 type="button"
-                className="history__item"
+                className="row history__item"
                 onClick={() => {
                   onOpen(entry.result);
                 }}
               >
-                <span className="history__title">
+                <span className="tag">{entry.result.document.type}</span>
+                <span className="row__title">
                   {entry.result.document.title ?? entry.result.document.fileName}
                 </span>
-                <span className="history__meta">
-                  {entry.result.document.type} · {formatPages(entry.result.document.pages)} ·{' '}
-                  {formatDateTime(entry.savedAt)}
+                <span className="row__meta">
+                  {formatPages(entry.result.document.pages)} · {formatDateTime(entry.savedAt)}
                 </span>
+                <ChevronIcon />
               </button>
             </li>
           ))}
