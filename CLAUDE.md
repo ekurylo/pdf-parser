@@ -12,6 +12,7 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 | `src/api/`        | Klient backendu i orkiestracja analizy                                   |
 | `worker/src/`     | Cloudflare Worker: CORS, limity, prompt, dostawcy AI                     |
 | `docs/`           | Pamięć projektu: research, specyfikacja, plan, projekt UI, wdrożenie     |
+| `docs/06-…`       | Research, specyfikacja i plan dopracowania UI (stan: plan, przed kodem)  |
 | `AI_LOG.md`       | Dziennik pracy z AI — dopisuj wpis po każdej sesji                       |
 
 ## Polecenia
