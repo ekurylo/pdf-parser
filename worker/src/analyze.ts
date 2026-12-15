@@ -89,7 +89,13 @@ function parseJson(raw: string): unknown {
 type Attempt =
   | { ok: true; data: AiOutput; injectionSuspected: boolean }
   | { ok: false; kind: 'invalid'; reason: string }
-  | { ok: false; kind: 'transport'; rateLimited: boolean };
+  | { ok: false; kind: 'transport'; code: string };
+
+function transportCode(error: unknown): string {
+  if (error instanceof ProviderError) return error.code;
+  if (error instanceof Error && error.name === 'TimeoutError') return 'timeout';
+  return 'network';
+}
 
 async function attempt(provider: Provider, input: ModelInput): Promise<Attempt> {
   let raw: string;
@@ -99,8 +105,8 @@ async function attempt(provider: Provider, input: ModelInput): Promise<Attempt> 
     return {
       ok: false,
       kind: 'transport',
-      // Treść błędu dostawcy celowo nie idzie dalej — nie może trafić do przeglądarki.
-      rateLimited: error instanceof ProviderError && error.rateLimited,
+      // Treść błędu dostawcy celowo nie idzie dalej — tylko nasz kod przyczyny.
+      code: transportCode(error),
     };
   }
   const json = parseJson(raw);
@@ -174,22 +180,28 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   let call = callFor(provider);
   let result = await attempt(provider, call.input);
 
+  const failures: string[] = [];
+  const roleOf = (candidate: Provider) => (candidate === primary ? 'primary' : 'fallback');
+
   if (!result.ok) {
     if (result.kind === 'invalid') {
       call = callFor(provider, buildRetryHint(result.reason));
-    } else if (fallback !== undefined && canHandle(fallback)) {
-      provider = fallback;
-      call = callFor(provider);
-    } else if (result.rateLimited) {
-      throw new ApiError('AI_UNAVAILABLE');
+    } else {
+      failures.push(`${roleOf(provider)}:${result.code}`);
+      if (fallback !== undefined && canHandle(fallback)) {
+        provider = fallback;
+        call = callFor(provider);
+      } else if (result.code === 'rate_limited') {
+        throw new ApiError('AI_UNAVAILABLE', failures.join(' · '));
+      }
     }
     result = await attempt(provider, call.input);
   }
 
   if (!result.ok) {
-    throw result.kind === 'invalid'
-      ? new ApiError('INVALID_AI_RESPONSE', result.reason)
-      : new ApiError('AI_UNAVAILABLE');
+    if (result.kind === 'invalid') throw new ApiError('INVALID_AI_RESPONSE', result.reason);
+    failures.push(`${roleOf(provider)}:${result.code}`);
+    throw new ApiError('AI_UNAVAILABLE', failures.join(' · '));
   }
 
   const warnings: string[] = [];

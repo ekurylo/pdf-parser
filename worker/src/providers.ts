@@ -25,12 +25,13 @@ export interface Provider {
   generate(input: ModelInput): Promise<string>;
 }
 
+// `code` to nasz krótki kod przyczyny (bez treści od dostawcy) — może trafić do odpowiedzi API.
 export class ProviderError extends Error {
-  readonly rateLimited: boolean;
+  readonly code: string;
 
-  constructor(message: string, rateLimited = false) {
+  constructor(message: string, code: string) {
     super(message);
-    this.rateLimited = rateLimited;
+    this.code = code;
   }
 }
 
@@ -38,7 +39,7 @@ async function withTimeout<T>(work: Promise<T>, ms: number, label: string): Prom
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(new ProviderError(`${label}: przekroczono czas odpowiedzi`));
+      reject(new ProviderError(`${label}: przekroczono czas odpowiedzi`, 'timeout'));
     }, ms);
   });
   try {
@@ -90,17 +91,21 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
         },
       );
       if (!response.ok) {
-        throw new ProviderError(`Gemini HTTP ${response.status}`, response.status === 429);
+        throw new ProviderError(
+          `Gemini HTTP ${response.status}`,
+          response.status === 429 ? 'rate_limited' : `http_${response.status}`,
+        );
       }
 
       const parsed = geminiResponseSchema.safeParse(await response.json());
-      if (!parsed.success) throw new ProviderError('Gemini: nieoczekiwany kształt odpowiedzi');
+      if (!parsed.success)
+        throw new ProviderError('Gemini: nieoczekiwany kształt odpowiedzi', 'bad_shape');
       const [candidate] = parsed.data.candidates;
       if (candidate?.finishReason === 'MAX_TOKENS') {
-        throw new ProviderError('Gemini: odpowiedź ucięta na limicie tokenów');
+        throw new ProviderError('Gemini: odpowiedź ucięta na limicie tokenów', 'cut_off');
       }
       const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? '').join('');
-      if (text === '') throw new ProviderError('Gemini: pusta odpowiedź');
+      if (text === '') throw new ProviderError('Gemini: pusta odpowiedź', 'empty');
       return text;
     },
   };
@@ -130,7 +135,8 @@ function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Pro
         'Workers AI',
       );
       const parsed = workersAiResponseSchema.safeParse(raw);
-      if (!parsed.success) throw new ProviderError('Workers AI: nieoczekiwany kształt odpowiedzi');
+      if (!parsed.success)
+        throw new ProviderError('Workers AI: nieoczekiwany kształt odpowiedzi', 'bad_shape');
       const { response } = parsed.data;
       return typeof response === 'string' ? response : JSON.stringify(response);
     },

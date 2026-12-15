@@ -415,6 +415,7 @@ describe('analiza', () => {
     const raw = await response.text();
     expect(response.status).toBe(503);
     expect(raw).not.toMatch(/Gemini|HTTP 500|socket|upstream/);
+    expect(raw).toContain('primary:http_500 · primary:network');
   });
 
   it('usuwa z wyniku pola spoza schematu dopisane przez model', async () => {
