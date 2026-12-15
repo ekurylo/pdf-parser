@@ -4,7 +4,7 @@ import {
   FALLBACK_MAX_TEXT_CHARS,
   MAX_BODY_BYTES,
   MAX_TEXT_CHARS,
-  PROVIDER_TIMEOUT_MS,
+  FALLBACK_TIMEOUT_MS,
 } from '../../src/lib/limits';
 import { countSentences, looksLikeInjection, normalizeAiOutput } from './analyze';
 import type { Env } from './env';
@@ -371,7 +371,7 @@ describe('analiza', () => {
       mockFetch(new Error('network down'), new Error('network down'));
       const ai = { run: vi.fn().mockReturnValue(new Promise(() => undefined)) };
       const pending = worker.fetch(post(documentRequest), env({ AI: ai }));
-      await vi.advanceTimersByTimeAsync(PROVIDER_TIMEOUT_MS + 10);
+      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS + 10);
       const response = await pending;
       expect(response.status).toBe(503);
     } finally {

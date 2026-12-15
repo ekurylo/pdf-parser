@@ -3,7 +3,8 @@ import type { Env } from './env';
 import {
   FALLBACK_MAX_TEXT_CHARS,
   MAX_OUTPUT_TOKENS,
-  PROVIDER_TIMEOUT_MS,
+  FALLBACK_TIMEOUT_MS,
+  PRIMARY_TIMEOUT_MS,
 } from '../../src/lib/limits';
 import { LLM_JSON_SCHEMA, SYSTEM_PROMPT } from './prompt';
 
@@ -85,7 +86,7 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
               responseJsonSchema: LLM_JSON_SCHEMA,
             },
           }),
-          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+          signal: AbortSignal.timeout(PRIMARY_TIMEOUT_MS),
         },
       );
       if (!response.ok) {
@@ -125,7 +126,7 @@ function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Pro
           temperature: 0.1,
           response_format: { type: 'json_schema', json_schema: LLM_JSON_SCHEMA },
         }),
-        PROVIDER_TIMEOUT_MS,
+        FALLBACK_TIMEOUT_MS,
         'Workers AI',
       );
       const parsed = workersAiResponseSchema.safeParse(raw);

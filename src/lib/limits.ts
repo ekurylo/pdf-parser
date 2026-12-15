@@ -17,10 +17,13 @@ export const SCAN_TEXT_THRESHOLD = 20;
 
 export const HISTORY_LIMIT = 10;
 
-// Dwa wywołania modelu (próba + ponowienie) muszą zmieścić się w 30 s z briefu.
-export const PROVIDER_TIMEOUT_MS = 13_000;
+// Gemini z całą umową i skanem odpowiada w 8–20 s; 13 s okazało się za mało na produkcji.
+export const PRIMARY_TIMEOUT_MS = 25_000;
 
-export const CLIENT_TIMEOUT_MS = 32_000;
+export const FALLBACK_TIMEOUT_MS = 15_000;
+
+// Najgorszy przypadek: dwa wywołania modelu (25 s + 25 s) i zapas na sieć.
+export const CLIENT_TIMEOUT_MS = 60_000;
 
 export const FALLBACK_MAX_TEXT_CHARS = 30_000;
 
