@@ -1,4 +1,3 @@
-/** Wymóg briefu: jasna informacja, że plik trafia do API AI. */
 export function PrivacyNotice() {
   return (
     <p className="note note--warning">

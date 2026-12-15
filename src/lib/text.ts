@@ -1,10 +1,5 @@
 import { CHUNK_CHARS, MAX_CHUNKS } from './limits';
 
-/**
- * Usuwa linie powtarzające się na większości stron (nagłówki i stopki),
- * żeby nie marnować limitu tokenów. Numery stron różnią się cyfrą, więc porównujemy
- * linie po zamianie cyfr na znak „#".
- */
 export function stripRepeatedLines(pageTexts: string[]): string[] {
   if (pageTexts.length < 4) return pageTexts;
 
@@ -28,19 +23,9 @@ export function stripRepeatedLines(pageTexts: string[]): string[] {
 
 export interface ChunkPlan {
   chunks: string[];
-  /** true, gdy dokument nie zmieścił się w limicie fragmentów i końcówka została pominięta. */
   truncated: boolean;
 }
 
-/**
- * F-08: dzieli dokument na fragmenty. Tniemy na granicach stron (a bardzo długie strony
- * dodatkowo na kawałki), każda strona dostaje znacznik [Strona N].
- */
-/**
- * F-08 + F-10: przypisuje obraz zeskanowanej strony do fragmentu, w którym leży ta strona.
- * Skan nie ma tekstu, więc nie ma też znacznika [Strona N] — liczy się zakres stron
- * fragmentu: obraz trafia do pierwszego fragmentu, który kończy się na tej stronie lub dalej.
- */
 export function assignScansToChunks<T extends { page: number }>(
   chunks: string[],
   scans: T[],

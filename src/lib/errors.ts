@@ -1,4 +1,3 @@
-/** Kody błędów pokazywanych użytkownikowi. Każdy ma komunikat po polsku. */
 export type AppErrorCode =
   | 'NOT_PDF'
   | 'FILE_TOO_LARGE'
@@ -18,7 +17,6 @@ export type AppErrorCode =
 interface ErrorInfo {
   title: string;
   message: string;
-  /** Czy ponowienie tej samej operacji ma sens (przycisk „Spróbuj ponownie"). */
   retryable: boolean;
 }
 
@@ -100,7 +98,6 @@ export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly title: string;
   readonly retryable: boolean;
-  /** Techniczny szczegół (np. które pole nie przeszło walidacji) — pokazywany drobnym drukiem. */
   readonly details: string | undefined;
 
   constructor(code: AppErrorCode, details?: string) {

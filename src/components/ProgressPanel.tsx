@@ -68,7 +68,6 @@ function useElapsedSeconds(stepKey: string): number {
   return elapsed.key === stepKey ? elapsed.seconds : 0;
 }
 
-/** F-06: stan ładowania z opisem, co się właśnie dzieje. */
 export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const reading = state.step === 'reading';
@@ -122,12 +121,10 @@ export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
         </h1>
         <ol className="steps">
           {steps.map((step, index) => (
-            // Klucz = pozycja kroku: zmiana etykiety („część 1 z 3" → „2 z 3") nie montuje go od nowa.
             <li key={index} className={`steps__item steps__item--${step.status}`}>
               <StepIcon status={step.status} />
               <span>{step.label}</span>
               {step.detail !== null && (
-                // Licznik zmienia się co sekundę — czytniki ekranu go pomijają.
                 <span className="steps__detail" aria-hidden={step.detail === timer}>
                   {step.detail}
                 </span>
@@ -135,7 +132,6 @@ export function ProgressPanel({ state, onCancel }: ProgressPanelProps) {
             </li>
           ))}
         </ol>
-        {/* Osobny region ogłasza tylko zmianę kroku, nie każdą sekundę. */}
         <p className="visually-hidden" aria-live="polite">
           {steps.find((step) => step.status === 'active')?.label}
         </p>

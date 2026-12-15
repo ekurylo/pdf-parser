@@ -11,7 +11,6 @@ interface HistoryListProps {
   onClear: () => void;
 }
 
-/** F-09: ostatnie analizy zapisane lokalnie w przeglądarce. */
 export function HistoryList({ entries, onOpen, onClear }: HistoryListProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -30,7 +29,6 @@ export function HistoryList({ entries, onOpen, onClear }: HistoryListProps) {
             className="btn btn--ghost btn--sm"
             onClick={() => {
               onClear();
-              // Przycisk znika razem z listą — fokus zostaje w tej sekcji.
               headingRef.current?.focus();
             }}
           >

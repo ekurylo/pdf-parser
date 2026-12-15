@@ -4,11 +4,9 @@ import { UploadIcon } from './icons';
 interface DropzoneProps {
   onFile: (file: File) => void;
   onSample: () => void;
-  /** Przykładowy plik jest właśnie pobierany — drugi klik nic nie robi. */
   samplePending: boolean;
 }
 
-/** F-01: wgrywanie przez drag & drop albo zwykły wybór pliku (działa też z klawiatury). */
 export function Dropzone({ onFile, onSample, samplePending }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -16,7 +14,6 @@ export function Dropzone({ onFile, onSample, samplePending }: DropzoneProps) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (file !== undefined) onFile(file);
-    // Pozwala wybrać ten sam plik drugi raz.
     event.target.value = '';
   }
 

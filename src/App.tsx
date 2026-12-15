@@ -27,15 +27,12 @@ export function App() {
   }, []);
   const { state, start, retry, cancel, show, canRetry } = useAnalysis(handleDone);
 
-  // Powrót do ekranu startowego (Anuluj, Nowa analiza, Wybierz inny plik) usuwa przycisk,
-  // który miał fokus — przenosimy go na nagłówek, żeby nie spadł na <body>.
   useEffect(() => {
     if (state.status === 'idle' && previousStatus.current !== 'idle') heroRef.current?.focus();
     previousStatus.current = state.status;
   }, [state.status]);
 
   useEffect(() => {
-    // Upuszczony poza strefą plik przeglądarka otworzyłaby w karcie, gubiąc stan aplikacji.
     const block = (event: DragEvent) => {
       event.preventDefault();
       const inDropzone = event.target instanceof Element && event.target.closest('.dropzone');
@@ -50,7 +47,6 @@ export function App() {
     };
   }, []);
 
-  /** Każda inna akcja unieważnia trwające pobieranie przykładu i stary komunikat o nim. */
   function dropSample() {
     sampleAbortRef.current?.abort();
     sampleAbortRef.current = null;
@@ -80,13 +76,11 @@ export function App() {
     sampleAbortRef.current = controller;
     setSamplePending(true);
     try {
-      // BASE_URL uwzględnia podkatalog GitHub Pages (/<repo>/).
       const response = await fetch(`${import.meta.env.BASE_URL}sample/${SAMPLE_FILE_NAME}`, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(SAMPLE_TIMEOUT_MS)]),
       });
       if (!response.ok) throw new Error('sample');
       const blob = await response.blob();
-      // Użytkownik w międzyczasie wybrał własny plik albo otworzył wynik z historii.
       controller.signal.throwIfAborted();
       start(new File([blob], SAMPLE_FILE_NAME, { type: 'application/pdf' }));
     } catch {
@@ -152,7 +146,6 @@ export function App() {
         )}
         {state.status === 'done' && <ResultView result={state.result} />}
       </main>
-      {/* Na telefonie wynik ma przyklejony pasek akcji — stopka rezerwuje pod nim miejsce. */}
       <footer className={state.status === 'done' ? 'wrap footer footer--above-bar' : 'wrap footer'}>
         <p>
           PDF Insight, zadanie rekrutacyjne. Wyniki generuje model AI; zweryfikuj je przed użyciem.

@@ -5,7 +5,6 @@ import { assignScansToChunks, planChunks } from '../lib/text';
 import { postAnalyze } from './client';
 
 export interface AnalyzeProgress {
-  /** Numer bieżącego żądania i liczba wszystkich (dla długich dokumentów > 1). */
   current: number;
   total: number;
 }
@@ -36,10 +35,6 @@ function withMeta(
   };
 }
 
-/**
- * Krok 3 przepływu. Krótki dokument = jedno żądanie. Długi dokument (F-08) = analiza
- * fragmentów jeden po drugim, a potem osobne żądanie łączące wyniki.
- */
 export async function analyzeDocument(
   extracted: ExtractedPdf,
   signal: AbortSignal,
@@ -60,7 +55,6 @@ export async function analyzeDocument(
 
   const total = chunks.length + 1;
   const partials: AnalysisResult[] = [];
-  // Każdy skan idzie raz, razem z fragmentem, w którym leży jego strona.
   const imagesPerChunk = assignScansToChunks(chunks, scanImages, truncated);
   for (const [index, text] of chunks.entries()) {
     onProgress({ current: index + 1, total });

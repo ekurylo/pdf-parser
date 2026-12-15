@@ -14,19 +14,12 @@ const base = {
 
 const pageImageSchema = z.strictObject({
   page: z.number().int().positive(),
-  /** JPEG zakodowany w base64 (bez prefiksu data:). */
   data: z
     .string()
     .max(MAX_IMAGE_BASE64_CHARS)
     .regex(/^[A-Za-z0-9+/]+=*$/),
 });
 
-/**
- * Trzy tryby pracy endpointu /analyze:
- * - document: cały dokument w jednym żądaniu,
- * - chunk:    jeden fragment długiego dokumentu (F-08),
- * - merge:    połączenie wyników fragmentów w jeden wynik (F-08).
- */
 export const analyzeRequestSchema = z.discriminatedUnion('mode', [
   z
     .strictObject({
@@ -35,7 +28,6 @@ export const analyzeRequestSchema = z.discriminatedUnion('mode', [
       text: z.string().max(MAX_TEXT_CHARS),
       images: z.array(pageImageSchema).max(MAX_SCAN_PAGES).default([]),
     })
-    // Pusty dokument (bez tekstu i bez skanów) zmuszałby model do zgadywania.
     .refine((request) => request.text.trim() !== '' || request.images.length > 0, {
       error: 'Dokument nie zawiera tekstu ani obrazów stron',
       path: ['text'],
@@ -51,7 +43,6 @@ export const analyzeRequestSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('merge'),
     ...base,
-    // Tryb łączenia też ma limit tekstu: wyniki częściowe trafiają do modelu jako dane.
     partials: z
       .array(aiOutputSchema)
       .min(2)

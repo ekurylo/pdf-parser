@@ -175,7 +175,6 @@ describe('limity i walidacja żądania', () => {
     expect(request.headers.get('Content-Length')).toBeNull();
     const response = await worker.fetch(request, env());
     expect(response.status).toBe(413);
-    // Czytanie przerwane zaraz po przekroczeniu limitu, a nie po całym strumieniu.
     expect(sent).toBeLessThanOrEqual(MAX_BODY_BYTES + 2 * chunk.byteLength);
   });
 

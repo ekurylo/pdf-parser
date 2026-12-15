@@ -32,7 +32,6 @@ jobs:
         run: npm test
       - name: Sprawdź konfigurację
         if: github.event_name != 'pull_request'
-        # Wartość przez env, nie wklejana w skrypt — bez ryzyka wstrzyknięcia do powłoki.
         env:
           API_URL: ${{ vars.VITE_API_URL }}
         run: |
@@ -43,7 +42,6 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # GitHub Pages serwuje aplikację spod /<repo>/.
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}

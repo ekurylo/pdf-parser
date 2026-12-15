@@ -13,10 +13,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/**
- * F-09: historia w localStorage. Dane z przeglądarki traktujemy jak niezaufane —
- * każdy wpis przechodzi tę samą walidację co odpowiedź API.
- */
 export function loadHistory(storage: Storage = localStorage): HistoryEntry[] {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]');
@@ -39,7 +35,7 @@ function persist(entries: HistoryEntry[], storage: Storage): void {
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(entries));
   } catch {
-    // Brak miejsca lub tryb prywatny — historia jest dodatkiem, więc pomijamy zapis.
+    // Brak miejsca lub tryb prywatny: historia jest dodatkiem, zapis pomijamy.
   }
 }
 
@@ -61,7 +57,7 @@ export function clearHistory(storage: Storage = localStorage): HistoryEntry[] {
   try {
     storage.removeItem(STORAGE_KEY);
   } catch {
-    // jw.
+    // Jak wyżej.
   }
   return [];
 }

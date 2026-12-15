@@ -36,10 +36,6 @@ const MESSAGE: Record<ErrorCode, string> = {
   INTERNAL_ERROR: 'Wystąpił nieoczekiwany błąd serwera.',
 };
 
-/**
- * Błąd, który bezpiecznie pokazujemy użytkownikowi. `details` może zawierać tylko
- * nasze własne komunikaty (np. wynik walidacji Zod), nigdy tekstu od dostawcy AI.
- */
 export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly status: number;

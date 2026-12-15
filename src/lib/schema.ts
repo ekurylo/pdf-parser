@@ -1,39 +1,23 @@
 import * as z from 'zod';
 
-/**
- * Schemat wyniku analizy — sekcja 04 briefu.
- * Ten sam plik importuje frontend (walidacja przed wyświetleniem) i Worker
- * (walidacja odpowiedzi modelu), więc kontrakt nie może się rozjechać.
- */
-
 export const DOCUMENT_TYPES = ['faktura', 'umowa', 'oferta', 'raport', 'inne'] as const;
 
 const text = z.string().trim().min(1);
 
-/** Data kalendarzowa ISO 8601 (RRRR-MM-DD); Zod odrzuca też np. 2026-13-01. */
 const isoDate = z.iso.date();
 
-/**
- * Kody walut ISO 4217 znane środowisku (przeglądarka, Node, Workers). Gdy API jest
- * niedostępne, zostaje sam format trzech wielkich liter.
- */
 const KNOWN_CURRENCIES: ReadonlySet<string> | null =
   typeof Intl.supportedValuesOf === 'function' ? new Set(Intl.supportedValuesOf('currency')) : null;
 
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'Oczekiwano kodu waluty ISO 4217');
 
-// Lista kodów pochodzi z ICU środowiska i w przeglądarce może być inna niż w Workerze,
-// dlatego sprawdzamy ją tylko przy odpowiedzi modelu, nie przy wyświetlaniu ani w historii.
+// Lista kodów pochodzi z ICU i w przeglądarce może być inna niż w Workerze,
+// dlatego sprawdzamy ją tylko w odpowiedzi modelu, nie w widoku ani w historii.
 const knownCurrencyCode = currencyCode.refine(
   (code) => KNOWN_CURRENCIES === null || KNOWN_CURRENCIES.has(code),
   'Nieznany kod waluty ISO 4217',
 );
 
-/*
- * Wszystkie obiekty to z.object: pola spoza schematu (np. dopisane przez model) są
- * usuwane przy walidacji, więc do widoku i do pliku .json trafia tylko to, co opisuje
- * schemat. Brief pozwala dodawać pola — robimy to jawnie (meta), nie przypadkiem.
- */
 const amountSchema = z.object({
   value: z.number(),
   currency: currencyCode,
@@ -45,10 +29,7 @@ const dateEntrySchema = z.object({
   context: text,
 });
 
-/**
- * Część wyniku, którą wypełnia model AI. Nazwy pliku i liczby stron model nie zna
- * i nie może ich zgadywać — dopisuje je kod (patrz `buildResult`).
- */
+// z.object usuwa pola spoza schematu; dodatkowe pola (meta) deklarujemy jawnie.
 export const aiOutputSchema = z.object({
   document: z.object({
     language: z.string().regex(/^[a-z]{2}$/, 'Oczekiwano kodu języka ISO 639-1'),
@@ -67,16 +48,11 @@ export const aiOutputSchema = z.object({
   keywords: z.array(text),
 });
 
-/**
- * To, co zwraca model: wynik plus flaga podejrzenia prompt injection. Flaga trafia
- * do meta.warnings i nie zostaje w wyniku jako osobne pole.
- */
 export const modelOutputSchema = aiOutputSchema.extend({
   amounts: z.array(amountSchema.extend({ currency: knownCurrencyCode })),
   promptInjectionSuspected: z.boolean().optional(),
 });
 
-/** Dodatkowe pole (brief pozwala dodawać pola): informacje o przebiegu analizy. */
 export const metaSchema = z.object({
   analyzedAt: z.iso.datetime(),
   model: text,
@@ -85,7 +61,6 @@ export const metaSchema = z.object({
   warnings: z.array(text),
 });
 
-/** Pełny wynik analizy — dokładnie to trafia do widoku i do pliku .json. */
 export const analysisResultSchema = aiOutputSchema.extend({
   document: aiOutputSchema.shape.document.extend({
     fileName: text,

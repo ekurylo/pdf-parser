@@ -8,11 +8,6 @@ export interface JsonToken {
 const TOKEN_PATTERN =
   /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}[\],:])|(\s+)/g;
 
-/**
- * Dzieli jeden wiersz sformatowanego JSON-u na tokeny do kolorowania składni.
- * Zwraca dane, nie HTML — React renderuje je jako zwykły tekst w <span>.
- * Złożenie tekstów tokenów zawsze daje wiersz wejściowy.
- */
 export function tokenizeJsonLine(line: string): JsonToken[] {
   const tokens: JsonToken[] = [];
   let cursor = 0;

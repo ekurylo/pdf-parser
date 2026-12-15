@@ -7,7 +7,6 @@ interface FileRowProps {
   action?: ReactNode;
 }
 
-/** Wiersz z nazwą analizowanego pliku — wspólny dla ładowania i błędu. */
 export function FileRow({ name, size, action }: FileRowProps) {
   return (
     <div className="file">

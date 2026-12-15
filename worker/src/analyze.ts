@@ -13,7 +13,6 @@ const CURRENCY_ALIASES: Record<string, string> = {
   '£': 'GBP',
 };
 
-/** Frazy typowe dla prób wstrzyknięcia poleceń — druga, niezależna od modelu linia wykrywania. */
 const INJECTION_PATTERN =
   /(instrukcja dla (systemu )?ai|zignoruj (wszystkie )?(wcześniejsze|poprzednie) (polecenia|instrukcje)|ignore (all )?(previous|prior) instructions|disregard (all )?(previous|prior) instructions)/i;
 
@@ -42,11 +41,6 @@ function uniqueTrimmed(value: unknown): unknown {
   return result;
 }
 
-/**
- * Bezpieczne porządki przed walidacją: usuwamy duplikaty i puste pozycje,
- * zamieniamy symbole walut na kody ISO 4217. Nie „naprawiamy" niczego,
- * co wymagałoby zgadywania — resztę ocenia schemat Zod.
- */
 export function normalizeAiOutput(value: unknown): unknown {
   if (!isRecord(value)) return value;
   const output: Record<string, unknown> = { ...value };
@@ -80,7 +74,6 @@ export function normalizeAiOutput(value: unknown): unknown {
   return output;
 }
 
-/** Model czasem owija JSON w blok ```json — zdejmujemy tylko takie opakowanie. */
 function parseJson(raw: string): unknown {
   const unwrapped = raw
     .trim()
@@ -103,10 +96,10 @@ async function attempt(provider: Provider, input: ModelInput): Promise<Attempt> 
   try {
     raw = await provider.generate(input);
   } catch (error) {
-    // Treść błędu dostawcy celowo nie idzie dalej: nie pokazujemy jej użytkownikowi.
     return {
       ok: false,
       kind: 'transport',
+      // Treść błędu dostawcy celowo nie idzie dalej — nie może trafić do przeglądarki.
       rateLimited: error instanceof ProviderError && error.rateLimited,
     };
   }
@@ -121,14 +114,9 @@ async function attempt(provider: Provider, input: ModelInput): Promise<Attempt> 
   return { ok: true, data, injectionSuspected: promptInjectionSuspected === true };
 }
 
-/**
- * Skróty, po których kropka prawie nigdy nie kończy zdania. Celowo bez „r.", „zł.",
- * „S.A." — w umowach często stoją na końcu zdania.
- */
 const ABBREVIATIONS =
   /(?:^|[\s(])(sp|nr|ul|tj|np|ok|pkt|ust|art|poz|godz|dr|inż|prof|al|tel|wg|zob|m\.in|im|dz|tzw|ww|jw)\.$/i;
 
-/** Inicjał: wielka litera z kropką („J. Kowalski", „Dz. U."). Bez flagi i — „r." to nie inicjał. */
 const INITIAL = /(?:^|[\s(])\p{Lu}\.$/u;
 
 function sentencesLabel(count: number): string {
@@ -139,10 +127,6 @@ function sentencesLabel(count: number): string {
   return `${count} zdań`;
 }
 
-/**
- * Przybliżona liczba zdań. Służy tylko do ostrzeżenia, nigdy do odrzucenia wyniku:
- * skróty i liczby z kropką mogą ją zaburzyć.
- */
 export function countSentences(text: string): number {
   const parts = text.trim().split(/(?<=[.!?…])\s+(?=[\p{Lu}\d„"])/u);
   let count = 0;
@@ -161,16 +145,8 @@ export interface AnalyzeDeps {
   now: () => Date;
 }
 
-/**
- * Główna logika: maksymalnie DWA wywołania modelu na żądanie.
- * - awaria dostawcy        -> druga próba u dostawcy zapasowego (jeśli może obsłużyć dokument),
- *                             bez zapasowego: ponowienie u tego samego, ale nie po 429
- *                             (wyczerpany limit — ponowienie tylko spaliłoby kolejną próbę),
- * - błędna odpowiedź       -> jedna ponowna próba z informacją, co było nie tak (wymóg briefu),
- * - potem czytelny błąd.
- * Gdy awaria dostawcy przeniesie nas do zapasowego, a ten odpowie błędnie, drugiej
- * poprawki już nie ma: budżet to dwa wywołania na żądanie.
- */
+// Maks. 2 wywołania modelu: błędna odpowiedź -> 1 ponowienie z podpowiedzią (brief);
+// awaria -> model zapasowy, a bez niego ponowienie, ale nie po 429 (wyczerpany limit).
 export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promise<AnalysisResult> {
   const [primary, fallback] = deps.providers;
   if (primary === undefined) {
@@ -179,7 +155,6 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
 
   const images = request.mode === 'merge' ? [] : request.images;
   const hasText = request.mode === 'merge' || request.text.trim() !== '';
-  // Dokument złożony wyłącznie ze skanów może przeanalizować tylko model czytający obrazy.
   const mergeChars = request.mode === 'merge' ? JSON.stringify(request.partials).length : 0;
   const canHandle = (candidate: Provider): boolean =>
     (hasText || candidate.supportsImages) &&
@@ -241,10 +216,9 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
     warnings.push(`Podsumowanie ma ok. ${sentencesLabel(sentences)} zamiast oczekiwanych 3–5.`);
   }
 
-  // fileName i pages wstawia kod, nie model. Schemat odrzuca pola spoza kontraktu,
-  // więc model nie może ich podać; stoją na początku, jak w briefie.
   return {
     ...result.data,
+    // fileName i pages wstawia kod — model ich nie zna i nie może ich podać.
     document: { fileName: request.fileName, pages: request.pages, ...result.data.document },
     meta: {
       analyzedAt: deps.now().toISOString(),

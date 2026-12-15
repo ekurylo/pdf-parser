@@ -6,22 +6,17 @@ import { stripRepeatedLines } from './text';
 
 export interface PageImage {
   page: number;
-  /** JPEG w base64, bez prefiksu data:. */
   data: string;
 }
 
 export interface ExtractedPdf {
   fileName: string;
   pages: number;
-  /** Tekst każdej strony (indeks 0 = strona 1). Skany mają pusty tekst. */
   pageTexts: string[];
-  /** Numery wszystkich stron bez warstwy tekstowej. */
   scanPages: number[];
-  /** Obrazy pierwszych zeskanowanych stron (do odczytu przez model AI). */
   scanImages: PageImage[];
 }
 
-/** Szerokość renderowanego skanu w pikselach — ok. 150 dpi dla strony A4. */
 const SCAN_RENDER_WIDTH = 1240;
 
 async function readPageText(page: PDFPageProxy): Promise<string> {
@@ -47,7 +42,6 @@ async function renderPageImage(page: PDFPageProxy): Promise<string | null> {
   canvas.height = Math.ceil(viewport.height);
   await page.render({ canvas, viewport }).promise;
 
-  // Obniżamy jakość, aż obraz zmieści się w limicie backendu.
   for (const quality of [0.7, 0.5, 0.3]) {
     const data = toBase64Jpeg(canvas, quality);
     if (data.length <= MAX_IMAGE_BASE64_CHARS) return data;
@@ -59,14 +53,9 @@ function isPasswordError(error: unknown): boolean {
   return error instanceof Error && error.name === 'PasswordException';
 }
 
-/**
- * F-02 + F-10: czyta tekst z PDF w przeglądarce (plik nie opuszcza urządzenia jako PDF)
- * i przygotowuje obrazy zeskanowanych stron.
- */
 export async function extractPdf(file: File, signal?: AbortSignal): Promise<ExtractedPdf> {
-  // pdf.js ładujemy dopiero po wybraniu pliku — strona startowa pozostaje lekka.
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  // Adres workera generuje Vite, więc uwzględnia `base` wymagane przez GitHub Pages.
+  // Adres workera generuje Vite, więc uwzględnia `base` z GitHub Pages.
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
   const data = await file.arrayBuffer();
@@ -86,7 +75,6 @@ export async function extractPdf(file: File, signal?: AbortSignal): Promise<Extr
     const scanImages: PageImage[] = [];
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-      // „Anuluj" przerywa odczyt między stronami; finally niżej zatrzymuje worker pdf.js.
       signal?.throwIfAborted();
       const page = await pdf.getPage(pageNumber);
       const text = await readPageText(page);
@@ -112,7 +100,6 @@ export async function extractPdf(file: File, signal?: AbortSignal): Promise<Extr
     if (signal?.aborted === true) throw error;
     throw error instanceof AppError ? error : new AppError('PDF_UNREADABLE');
   } finally {
-    // Zwalnia pamięć i zatrzymuje worker pdf.js.
     await loadingTask.destroy();
   }
 }

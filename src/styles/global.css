@@ -1,8 +1,4 @@
-/*
- * Tokeny w konwencji mojego wcześniejszego projektu (motyw „Dark"): neutralna rampa tła,
- * akcent #ff4c25, krój Geist. Zasady wyrównań i odstępów: docs/06-design-polish.md, sekcja 1.4.
- * Odstępy tylko z siatki 4 px; element z ramką 1 px ma padding mniejszy o 1 px.
- */
+/* Tokeny i zasady wyrównań: docs/04-design.md i docs/06-design-polish.md. */
 :root {
   color-scheme: dark;
 
@@ -128,7 +124,6 @@ h2[tabindex='-1']:focus {
   top: 8px;
 }
 
-/* ---------- Typografia: 5 stylów ---------- */
 .h1 {
   font-size: 32px;
   line-height: 36px;
@@ -180,7 +175,6 @@ h2[tabindex='-1']:focus {
   overflow-wrap: anywhere;
 }
 
-/* ---------- Układ ---------- */
 .wrap {
   width: 100%;
   max-width: 1120px;
@@ -262,7 +256,6 @@ h2[tabindex='-1']:focus {
   border-bottom: 1px solid var(--line);
 }
 
-/* ---------- Przyciski: 40 px (akcje) i 32 px (nagłówek, wiersz pliku) ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -313,7 +306,6 @@ h2[tabindex='-1']:focus {
   background: var(--control-hover);
 }
 
-/* Pobieranie przykładu: przycisk nieaktywny, bez efektów hover i wciśnięcia. */
 .btn--secondary[aria-disabled='true'] {
   background: var(--control);
   color: var(--text-3);
@@ -322,7 +314,6 @@ h2[tabindex='-1']:focus {
 }
 
 .btn--ghost {
-  /* Ujemny margines: tekst przycisku stoi na prawej krawędzi kolumny. */
   margin-right: -12px;
   background: transparent;
   color: var(--text-2);
@@ -337,7 +328,6 @@ h2[tabindex='-1']:focus {
   color: var(--success);
 }
 
-/* ---------- Stan pusty ---------- */
 .hero {
   display: flex;
   flex-direction: column;
@@ -413,7 +403,6 @@ h2[tabindex='-1']:focus {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  /* Przyciski zaczynają się na krawędzi tytułu, nie ikony (20 px + 12 px). */
   padding-left: 32px;
 }
 
@@ -451,7 +440,6 @@ h2[tabindex='-1']:focus {
   line-height: 20px;
 }
 
-/* Linia akcentu wisi w marginesie: tekst stoi na krawędzi strony. */
 .note {
   margin-left: -16px;
   padding-left: 14px;
@@ -474,7 +462,6 @@ h2[tabindex='-1']:focus {
   border-color: var(--info);
 }
 
-/* ---------- Historia ---------- */
 .history {
   display: flex;
   flex-direction: column;
@@ -566,7 +553,6 @@ h2[tabindex='-1']:focus {
   color: var(--text-2);
 }
 
-/* ---------- Ładowanie i błąd ---------- */
 .dialog {
   width: 100%;
   max-width: 560px;
@@ -574,7 +560,6 @@ h2[tabindex='-1']:focus {
   overflow: hidden;
 }
 
-/* Wskaźnik pojawia się po 200 ms, żeby nie mignął przy szybkim odczycie. */
 .dialog--delayed {
   animation: fade-in 0.15s ease-out 0.2s both;
 }
@@ -742,7 +727,6 @@ h2[tabindex='-1']:focus {
   }
 }
 
-/* ---------- Wynik ---------- */
 .result {
   display: flex;
   flex-direction: column;
@@ -815,7 +799,6 @@ h2[tabindex='-1']:focus {
   align-items: start;
 }
 
-/* Etykieta sekcji stoi na linii bazowej pierwszego wiersza treści. */
 .sec {
   display: grid;
   grid-template-columns: 144px minmax(0, 1fr);
@@ -854,7 +837,6 @@ h2[tabindex='-1']:focus {
   color: var(--text-3);
 }
 
-/* Znaczniki wiszą w rynnie po lewej — tekst wszystkich sekcji ma jedną lewą krawędź. */
 .points {
   display: flex;
   flex-direction: column;
@@ -1047,7 +1029,6 @@ h2[tabindex='-1']:focus {
   overflow-wrap: anywhere;
 }
 
-/* ---------- Podgląd JSON ---------- */
 .code {
   padding-block: 12px;
   overflow-x: auto;
@@ -1094,7 +1075,6 @@ h2[tabindex='-1']:focus {
   color: var(--text-4);
 }
 
-/* ---------- Średnie ekrany ---------- */
 @media (max-width: 959px) {
   .start,
   .result__grid {
@@ -1117,7 +1097,6 @@ h2[tabindex='-1']:focus {
     display: none;
   }
 
-  /* Metadane jako siatka komórek rozdzielonych włosową linią. */
   .meta__list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -1154,7 +1133,6 @@ h2[tabindex='-1']:focus {
   }
 }
 
-/* ---------- Telefon (od 360 px): cele dotyku 44 px ---------- */
 @media (max-width: 559px) {
   .wrap {
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
@@ -1164,7 +1142,6 @@ h2[tabindex='-1']:focus {
     padding-block: 24px 40px;
   }
 
-  /* Miejsce pod przyklejonym paskiem akcji (68 px) + strefa gestów systemu. */
   .footer--above-bar {
     padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
@@ -1209,7 +1186,6 @@ h2[tabindex='-1']:focus {
     padding-inline: 16px;
   }
 
-  /* Na telefonie nie ma marginesu na wiszącą linię. */
   .note {
     margin-left: 0;
   }
@@ -1247,7 +1223,6 @@ h2[tabindex='-1']:focus {
     padding-inline: 16px;
   }
 
-  /* Akcje wyniku w przyklejonym pasku na dole. */
   .result-header__actions {
     position: fixed;
     right: 0;

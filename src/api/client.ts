@@ -32,15 +32,11 @@ async function readError(response: Response): Promise<AppError> {
       return new AppError(code, parsed.data.error.details ?? undefined);
     }
   } catch {
-    // Odpowiedź nie była JSON-em — zwracamy błąd ogólny poniżej.
+    // Ciało nie jest JSON-em — niżej zwracamy błąd ogólny.
   }
   return new AppError(response.status >= 500 ? 'AI_UNAVAILABLE' : 'UNKNOWN');
 }
 
-/**
- * Wysyła żądanie do backendu i WALIDUJE odpowiedź schematem Zod (F-04):
- * do interfejsu nie trafia nic, co nie przeszło walidacji.
- */
 export async function postAnalyze(body: unknown, signal: AbortSignal): Promise<AnalysisResult> {
   const url = apiUrl();
   const timeout = AbortSignal.timeout(CLIENT_TIMEOUT_MS);

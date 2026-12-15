@@ -115,7 +115,6 @@ describe('parseModelOutput', () => {
   it('odrzuca nieistniejący kod waluty tylko w odpowiedzi modelu', () => {
     const patch = { amounts: [{ value: 1, currency: 'XYZ', context: 'kwota' }] };
     expect(parseModelOutput(withPatch(patch)).ok).toBe(false);
-    // W widoku i w historii liczy się sam format — lista kodów zależy od przeglądarki.
     expect(parseAnalysisResult(withPatch(patch)).ok).toBe(true);
   });
 });

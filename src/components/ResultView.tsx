@@ -22,7 +22,6 @@ function Chips({ items, mono = false }: { items: string[]; mono?: boolean }) {
   return (
     <ul className="chips">
       {items.map((item, index) => (
-        // Model może zwrócić powtórzone pozycje — sam tekst nie jest unikalnym kluczem.
         <li key={`${index}-${item}`} className={mono ? 'chip chip--mono' : 'chip'}>
           {item}
         </li>
@@ -98,7 +97,6 @@ function DocumentMeta({ result }: ResultViewProps) {
 }
 
 function DataView({ result }: ResultViewProps) {
-  // Oś czasu jest chronologiczna tylko w widoku; kolejność w JSON zostaje taka, jak zwrócił model.
   const timeline = [...result.dates].sort((a, b) => a.date.localeCompare(b.date));
   const entityCount = result.entities.organizations.length + result.entities.people.length;
   return (
@@ -134,7 +132,6 @@ function DataView({ result }: ResultViewProps) {
               </thead>
               <tbody>
                 {result.amounts.map((amount, index) => (
-                  // Te same kwoty mogą się powtarzać, więc klucz zawiera indeks.
                   <tr key={`${index}-${amount.value}-${amount.currency}`}>
                     <td>{amount.context}</td>
                     <td className="table__num">{formatAmount(amount.value)}</td>
@@ -180,7 +177,6 @@ function DataView({ result }: ResultViewProps) {
   );
 }
 
-/** F-05: czytelne wyniki, podgląd JSON i pobranie pliku .json. */
 export function ResultView({ result }: ResultViewProps) {
   const [view, setView] = useState<View>('data');
   const [copyState, setCopyState] = useState<CopyState>('idle');
@@ -208,7 +204,6 @@ export function ResultView({ result }: ResultViewProps) {
     } catch {
       setCopyState('failed');
     }
-    // Kolejny klik zaczyna odliczanie od nowa, zamiast dać się skasować staremu timerowi.
     if (!mountedRef.current) return;
     window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {

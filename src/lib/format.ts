@@ -1,5 +1,5 @@
 const amountFormat = new Intl.NumberFormat('pl-PL', {
-  // Domyślnie polski format nie grupuje liczb czterocyfrowych (8600,00) — wymuszamy 8 600,00.
+  // Bez tego pl-PL nie grupuje liczb czterocyfrowych (8600,00 zamiast 8 600,00).
   useGrouping: 'always',
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -24,7 +24,6 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : dateTimeFormat.format(date);
 }
 
-/** Polska odmiana: 1 strona, 2–4 strony, 5+ stron (z wyjątkiem 12–14). */
 export function formatPages(count: number): string {
   const lastTwo = count % 100;
   const last = count % 10;

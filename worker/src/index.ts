@@ -11,7 +11,6 @@ function allowedOrigins(env: Env): string[] {
     .filter((origin) => origin !== '');
 }
 
-/** Nagłówki CORS tylko dla originu z listy — nigdy „*". */
 function corsHeaders(origin: string): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
@@ -42,16 +41,12 @@ function errorResponse(error: ApiError, headers: Record<string, string>): Respon
   );
 }
 
-/**
- * Czyta ciało żądania strumieniowo i przerywa po przekroczeniu limitu. Nie ufamy
- * nagłówkowi Content-Length: przy wysyłce „chunked" go nie ma, a można go też sfałszować.
- */
+// Czytamy strumieniowo z twardym limitem: Content-Length można pominąć albo sfałszować.
 async function readJsonBody(request: Request): Promise<unknown> {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (declared > MAX_BODY_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE');
   if (request.body === null) throw new ApiError('INVALID_REQUEST', 'Brak ciała żądania');
 
-  // Typy Workers opisują strumień jako ReadableStream<any>; ciało żądania to zawsze bajty.
   const reader = (request.body as ReadableStream<Uint8Array>).getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -79,10 +74,7 @@ async function readJsonBody(request: Request): Promise<unknown> {
   }
 }
 
-/**
- * Dwa limity: na adres IP i wspólny dla wszystkich. Nagłówek Origin chroni tylko przed
- * innymi stronami w przeglądarce — skrypt może go podrobić, więc kwotę AI chronią limity.
- */
+// Origin można podrobić poza przeglądarką, więc darmową kwotę AI chronią limity, nie CORS.
 async function enforceRateLimits(request: Request, env: Env): Promise<void> {
   if (env.RATE_LIMITER !== undefined) {
     const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
@@ -120,7 +112,6 @@ async function handle(request: Request, env: Env, origin: string): Promise<Respo
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    // Żądania bez nagłówka Origin lub z obcej domeny odrzucamy, zanim cokolwiek policzymy.
     const origin = request.headers.get('Origin');
     if (origin === null || !allowedOrigins(env).includes(origin)) {
       return errorResponse(new ApiError('FORBIDDEN_ORIGIN'), { Vary: 'Origin' });

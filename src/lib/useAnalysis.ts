@@ -62,7 +62,6 @@ function reducer(state: AnalysisState, action: Action): AnalysisState {
 
 interface Job {
   file: File;
-  /** Odczytany tekst zostaje w pamięci, żeby „Spróbuj ponownie" nie czytało pliku od nowa. */
   extracted: ExtractedPdf | null;
 }
 
@@ -75,10 +74,6 @@ export interface UseAnalysis {
   canRetry: boolean;
 }
 
-/**
- * Maszyna stanów całego przepływu: pusty -> ładowanie -> wynik | błąd (F-06).
- * `onDone` wywołujemy tylko dla świeżej analizy (zapis do historii).
- */
 export function useAnalysis(onDone: (result: AnalysisResult) => void): UseAnalysis {
   const [state, dispatch] = useReducer(reducer, { status: 'idle' });
   const jobRef = useRef<Job | null>(null);
@@ -98,7 +93,6 @@ export function useAnalysis(onDone: (result: AnalysisResult) => void): UseAnalys
           const { extractPdf } = await import('./pdf');
           job.extracted = await extractPdf(job.file, controller.signal);
         }
-        // Po anulowaniu rzuca wyjątek, który niżej świadomie ignorujemy.
         controller.signal.throwIfAborted();
         dispatch({
           type: 'textRead',
@@ -113,7 +107,6 @@ export function useAnalysis(onDone: (result: AnalysisResult) => void): UseAnalys
         dispatch({ type: 'done', result });
         onDone(result);
       } catch (error) {
-        // Anulowanie przez użytkownika nie jest błędem.
         if (controller.signal.aborted) return;
         dispatch({ type: 'failed', error: toAppError(error) });
       }
@@ -150,7 +143,6 @@ export function useAnalysis(onDone: (result: AnalysisResult) => void): UseAnalys
     [],
   );
 
-  // Błąd zawsze dotyczy bieżącego zadania, więc o ponowieniu decyduje sam rodzaj błędu.
   const canRetry = state.status === 'error' && state.error.retryable;
   return { state, start, retry, cancel, show, canRetry };
 }

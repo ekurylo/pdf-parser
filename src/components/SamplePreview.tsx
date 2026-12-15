@@ -1,6 +1,5 @@
 import { JsonView } from './JsonView';
 
-// Skrócony, prawdziwy kształt wyniku dla pliku public/sample/przykladowa-oferta.pdf.
 const SAMPLE_TEXT = JSON.stringify(
   {
     document: {
@@ -18,7 +17,6 @@ const SAMPLE_TEXT = JSON.stringify(
   2,
 );
 
-/** Pokazuje przed wgraniem pliku, jaki wynik użytkownik dostanie. */
 export function SamplePreview() {
   return (
     <aside className="panel preview" aria-label="Przykładowy wynik">

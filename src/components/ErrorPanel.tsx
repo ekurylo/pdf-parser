@@ -10,7 +10,6 @@ interface ErrorPanelProps {
   onReset: () => void;
 }
 
-/** F-06: błąd z opcją ponowienia. */
 export function ErrorPanel({ error, fileName, canRetry, onRetry, onReset }: ErrorPanelProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -19,8 +18,6 @@ export function ErrorPanel({ error, fileName, canRetry, onRetry, onReset }: Erro
   }, []);
 
   return (
-    // Fokus trafia na tytuł (czytnik go odczyta), a treść ogłasza osobny alert —
-    // bez przycisków i bez czytania tego samego dwa razy.
     <section className="panel dialog" aria-labelledby="blad-tytul">
       {fileName !== null && <FileRow name={fileName} />}
       <div className="dialog__body">

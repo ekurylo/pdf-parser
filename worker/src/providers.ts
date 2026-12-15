@@ -18,20 +18,12 @@ export interface ModelInput {
 }
 
 export interface Provider {
-  /** Identyfikator modelu zapisywany w wyniku (pole meta.model). */
   model: string;
   supportsImages: boolean;
-  /** Ile znaków tekstu dokumentu przyjmuje model; null = bez dodatkowego limitu. */
   maxTextChars: number | null;
-  /** Zwraca surowy tekst odpowiedzi modelu (oczekujemy JSON). Rzuca błąd przy awarii transportu. */
   generate(input: ModelInput): Promise<string>;
 }
 
-/**
- * Awaria transportu u dostawcy. `rateLimited` = dostawca odpowiedział 429 (wyczerpany
- * darmowy limit): ponawianie u tego samego dostawcy tylko spaliłoby kolejną próbę.
- * Komunikat jest wewnętrzny — nie trafia do odpowiedzi API.
- */
 export class ProviderError extends Error {
   readonly rateLimited: boolean;
 
@@ -41,7 +33,6 @@ export class ProviderError extends Error {
   }
 }
 
-/** Promise.race z limitem czasu; timer jest zawsze sprzątany. */
 async function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -82,7 +73,7 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: 'POST',
-          // Klucz idzie w nagłówku, nie w adresie URL — nie trafi do logów.
+          // Klucz w nagłówku, nie w URL — nie trafi do logów.
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -104,7 +95,6 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
       const parsed = geminiResponseSchema.safeParse(await response.json());
       if (!parsed.success) throw new ProviderError('Gemini: nieoczekiwany kształt odpowiedzi');
       const [candidate] = parsed.data.candidates;
-      // Ucięta odpowiedź to nie „zły JSON" od modelu, tylko za mały limit — nie ma czego poprawiać.
       if (candidate?.finishReason === 'MAX_TOKENS') {
         throw new ProviderError('Gemini: odpowiedź ucięta na limicie tokenów');
       }
@@ -125,8 +115,6 @@ function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Pro
     supportsImages: false,
     maxTextChars: FALLBACK_MAX_TEXT_CHARS,
     async generate({ prompt }) {
-      // Tekst dokumentu jest już przycięty w buildUserPrompt (przed opakowaniem w znaczniki),
-      // więc tu prompt przekazujemy w całości.
       const raw = await withTimeout(
         ai.run(model, {
           messages: [
@@ -148,7 +136,6 @@ function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Pro
   };
 }
 
-/** Lista dostawców w kolejności użycia: najpierw główny, potem zapasowy. */
 export function createProviders(env: Env): Provider[] {
   const providers: Provider[] = [];
   if (env.GEMINI_API_KEY !== undefined && env.GEMINI_API_KEY !== '') {

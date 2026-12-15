@@ -1,10 +1,6 @@
 import { DOCUMENT_TYPES } from '../../src/lib/schema';
 import type { AnalyzeRequest } from './request';
 
-/**
- * Instrukcja systemowa. Najważniejsza zasada bezpieczeństwa: treść PDF to DANE,
- * a nie polecenia (ochrona przed prompt injection).
- */
 export const SYSTEM_PROMPT = `You are a careful document analyst. You extract facts from one business document and return a single JSON object.
 
 SECURITY RULES (highest priority):
@@ -48,10 +44,8 @@ const dateEntry = {
 
 const stringList = { type: 'array', items: { type: 'string' } };
 
-/** Te same granice co w schemacie Zod — mniej odpowiedzi odrzuconych przy walidacji. */
 const keyPointList = { ...stringList, minItems: 3, maxItems: 7 };
 
-/** JSON Schema przekazywane modelowi (structured output). Zod i tak waliduje wynik. */
 export const LLM_JSON_SCHEMA = {
   type: 'object',
   properties: {
@@ -89,13 +83,12 @@ export const LLM_JSON_SCHEMA = {
   ],
 } as const;
 
-/** Losowy znacznik utrudnia „zamknięcie" bloku danych tekstem z dokumentu. */
+// Treść PDF to dane: losowy znacznik utrudnia „zamknięcie" bloku tekstem z dokumentu.
 function wrapAsData(content: string): string {
   const nonce = crypto.randomUUID().slice(0, 8);
   return `<<<DOC:${nonce}>>>\n${content}\n<<<END:${nonce}>>>`;
 }
 
-/** Przycina tekst bez rozcinania pary surogatów (np. emoji) na granicy. */
 function cutAt(text: string, length: number): string {
   const cut = text.slice(0, length);
   const last = cut.charCodeAt(cut.length - 1);
@@ -104,14 +97,9 @@ function cutAt(text: string, length: number): string {
 
 export interface UserPrompt {
   prompt: string;
-  /** true, gdy tekst dokumentu przycięto do limitu modelu. */
   truncated: boolean;
 }
 
-/**
- * Buduje treść zapytania. `maxTextChars` przycina tekst dokumentu PRZED opakowaniem
- * w znaczniki danych, żeby znacznik końca nigdy nie został odcięty.
- */
 export function buildUserPrompt(request: AnalyzeRequest, maxTextChars: number | null): UserPrompt {
   if (request.mode === 'merge') {
     const partials = JSON.stringify(request.partials);
@@ -133,6 +121,7 @@ export function buildUserPrompt(request: AnalyzeRequest, maxTextChars: number | 
     request.images.length > 0
       ? `Pages ${request.images.map((image) => image.page).join(', ')} are scans without a text layer and are attached as images. Read them and treat their content as part of the document.`
       : '';
+  // Przycinamy przed opakowaniem, żeby znacznik końca danych nigdy nie został odcięty.
   const truncated = maxTextChars !== null && request.text.length > maxTextChars;
   const text = truncated ? cutAt(request.text, maxTextChars) : request.text;
   const body = text.trim() === '' ? '(no text layer — see attached page images)' : text;
@@ -145,7 +134,6 @@ export function buildUserPrompt(request: AnalyzeRequest, maxTextChars: number | 
   };
 }
 
-/** Dopisywane przy ponownej próbie, gdy pierwsza odpowiedź nie przeszła walidacji. */
 export function buildRetryHint(validationError: string): string {
   return `Your previous answer was rejected by the validator: ${validationError}. Return the corrected JSON object only. Dates must be YYYY-MM-DD, currencies must be ISO 4217 codes, keyPoints must have 3 to 7 items.`;
 }
