@@ -390,6 +390,27 @@ describe('analiza', () => {
     );
   });
 
+  it('wysyła skany do zapasowego modelu, który czyta obrazy', async () => {
+    mockFetch(new Response('quota', { status: 429 }));
+    const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
+    const request = { ...documentRequest, images: [{ page: 11, data: 'AAAA' }] };
+    const response = await worker.fetch(post(request), env({ AI: ai, FALLBACK_VISION: 'true' }));
+    const body = await response.json<ResultBody>();
+    const [, input] = ai.run.mock.calls[0] as [string, { messages: { content: unknown }[] }];
+
+    expect(response.status).toBe(200);
+    expect(body.result.meta.ocrPages).toEqual([11]);
+    expect(JSON.stringify(input.messages[1]?.content)).toContain('data:image/jpeg;base64,AAAA');
+    expect(body.result.meta.warnings.join(' ')).not.toContain('skanów');
+  });
+
+  it('nie ponawia odpowiedzi 404 (np. błędna nazwa modelu)', async () => {
+    const fetchMock = mockFetch(new Response('no such model', { status: 404 }));
+    const response = await worker.fetch(post(documentRequest), env());
+    expect(response.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('po przejściowym 503 ponawia Gemini i nie używa modelu zapasowego', async () => {
     const fetchMock = mockFetch(
       new Response('overloaded', { status: 503 }),

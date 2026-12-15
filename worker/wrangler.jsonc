@@ -7,7 +7,8 @@
     "ALLOWED_ORIGINS": "https://ekurylo.github.io",
     "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "GEMINI_BACKUP_MODEL": "",
-    "FALLBACK_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "FALLBACK_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "FALLBACK_VISION": "true",
   },
   "ai": { "binding": "AI" },
   // Licznik żądań: jeden Durable Object (wartości limitów w src/lib/limits.ts).

@@ -92,8 +92,13 @@ type Attempt =
   | { ok: false; kind: 'invalid'; reason: string }
   | { ok: false; kind: 'transport'; code: string };
 
+// Ponawiamy tylko chwilowe awarie: 5xx (np. 503 przy przeciążeniu), sieć i uszkodzoną odpowiedź.
 function isTransient(code: string): boolean {
-  return code !== 'rate_limited' && code !== 'timeout';
+  return (
+    code === 'network' ||
+    code.startsWith('http_5') ||
+    ['empty', 'bad_shape', 'cut_off'].includes(code)
+  );
 }
 
 function sleep(ms: number): Promise<void> {

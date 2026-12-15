@@ -117,18 +117,32 @@ const workersAiResponseSchema = z.object({
   response: z.union([z.string(), z.record(z.string(), z.unknown())]),
 });
 
-function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Provider {
+function createWorkersAiProvider(
+  ai: NonNullable<Env['AI']>,
+  model: string,
+  vision: boolean,
+): Provider {
   return {
     model,
-    supportsImages: false,
+    supportsImages: vision,
     maxTextChars: FALLBACK_MAX_TEXT_CHARS,
     timeoutMs: FALLBACK_TIMEOUT_MS,
-    async generate({ prompt }) {
+    async generate({ prompt, images }) {
+      const content =
+        images.length === 0
+          ? prompt
+          : [
+              { type: 'text', text: prompt },
+              ...images.map((image) => ({
+                type: 'image_url',
+                image_url: { url: `data:image/jpeg;base64,${image.data}` },
+              })),
+            ];
       const raw = await withTimeout(
         ai.run(model, {
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
-            { role: 'user', content: prompt },
+            { role: 'user', content },
           ],
           max_tokens: MAX_OUTPUT_TOKENS,
           temperature: 0.1,
@@ -157,7 +171,9 @@ export function createProviders(env: Env): Provider[] {
     }
   }
   if (env.AI !== undefined) {
-    providers.push(createWorkersAiProvider(env.AI, env.FALLBACK_MODEL));
+    providers.push(
+      createWorkersAiProvider(env.AI, env.FALLBACK_MODEL, env.FALLBACK_VISION === 'true'),
+    );
   }
   return providers;
 }

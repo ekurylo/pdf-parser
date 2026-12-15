@@ -31,7 +31,7 @@ export const ANALYZE_BUDGET_MS = 55_000;
 // Najgorszy przypadek: Gemini 25 s + model zapasowy 25 s i zapas na sieć.
 export const CLIENT_TIMEOUT_MS = 60_000;
 
-export const FALLBACK_MAX_TEXT_CHARS = 30_000;
+export const FALLBACK_MAX_TEXT_CHARS = 50_000;
 
 export const SAMPLE_TIMEOUT_MS = 15_000;
 

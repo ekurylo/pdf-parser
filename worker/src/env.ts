@@ -13,6 +13,7 @@ export interface Env {
   GEMINI_MODEL: string;
   GEMINI_BACKUP_MODEL?: string;
   FALLBACK_MODEL: string;
+  FALLBACK_VISION?: string;
   AI?: AiBinding;
   LIMITER?: LimiterNamespace;
 }
