@@ -113,6 +113,7 @@ npm run dev
 | `GEMINI_MODEL`        | `worker/wrangler.jsonc`             | Primary model ID                                      |
 | `GEMINI_BACKUP_MODEL` | `worker/wrangler.jsonc`             | Optional second Gemini model used after repeated 503s |
 | `FALLBACK_MODEL`      | `worker/wrangler.jsonc`             | Fallback model ID (Workers AI)                        |
+| `FALLBACK_VISION`     | `worker/wrangler.jsonc`             | `"true"` if the fallback model reads images           |
 
 ### Commands
 
@@ -134,8 +135,8 @@ Step-by-step deployment: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
   the brief's 30 s target. If even that fails, the user gets an error with a retry button.
 - **Summary sentence count** is approximate (abbreviations such as "r." or "S.A."). A summary
   outside 3–5 sentences gets a warning, not a rejection.
-- **The fallback model** gets at most 30,000 characters of text and cannot read scans; a document
-  made only of scans needs the primary model.
+- **The fallback model** (Llama 4 Scout on Workers AI) takes about 25 s and is less precise than
+  Gemini; it gets at most 50,000 characters of text.
 - **Data on the provider's free tier** may be used to improve its services — do not upload
   confidential documents.
 - **Scans:** at most 3 scanned pages per document are read.

@@ -20,7 +20,7 @@ export const HISTORY_LIMIT = 10;
 // Gemini z całą umową i skanem odpowiada w 8–20 s; 13 s okazało się za mało na produkcji.
 export const PRIMARY_TIMEOUT_MS = 25_000;
 
-export const FALLBACK_TIMEOUT_MS = 25_000;
+export const FALLBACK_TIMEOUT_MS = 30_000;
 
 // Gemini na darmowym planie często odpowiada 503 (przeciążenie); krótkie ponowienia zwykle pomagają.
 export const PRIMARY_RETRY_DELAYS_MS = [1000, 2500, 4000] as const;
