@@ -149,14 +149,14 @@ w przyklejonym pasku na dole (dwa przyciski obok siebie, 44 px).
 
 ### 2.4 Kryteria akceptacji
 
-- [ ] Żaden wymóg F-01…F-09 nie traci funkcji; test e2e przechodzi bez zmian asercji.
-- [ ] `npm run lint`, `npm run typecheck`, `npm test` zielone; nowy test tokenizera JSON
+- [x] Żaden wymóg F-01…F-09 nie traci funkcji; test e2e przechodzi bez zmian asercji.
+- [x] `npm run lint`, `npm run typecheck`, `npm test` zielone; nowy test tokenizera JSON
       (złożenie tokenów = tekst wejściowy).
-- [ ] Brak poziomego przewijania przy 360 px; cele dotyku ≥ 44 px.
-- [ ] Każdy tekst ≥ 4,5:1 (skrypt kontrastu); fokus widoczny na każdej kontrolce.
-- [ ] Skrypt pomiarowy: jedna lewa krawędź tekstu w kolumnie, brak odstępów poza siatką 4 px.
-- [ ] Brak `transition: all`; `prefers-reduced-motion` wyłącza animacje.
-- [ ] Makiety w Claude Design i aplikacja pokazują to samo.
+- [x] Brak poziomego przewijania przy 360 px; cele dotyku ≥ 44 px.
+- [x] Każdy tekst ≥ 4,5:1 (skrypt kontrastu); fokus widoczny na każdej kontrolce.
+- [x] Skrypt pomiarowy: jedna lewa krawędź tekstu w kolumnie, brak odstępów poza siatką 4 px.
+- [x] Brak `transition: all`; `prefers-reduced-motion` wyłącza animacje.
+- [x] Makiety w Claude Design i aplikacja pokazują to samo.
 
 ## 3. Plan
 

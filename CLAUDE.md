@@ -5,15 +5,15 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 
 ## Mapa projektu
 
-| Ścieżka           | Zawartość                                                                |
-| ----------------- | ------------------------------------------------------------------------ |
-| `src/components/` | Komponenty React (tylko widok, bez logiki sieciowej)                     |
-| `src/lib/`        | Logika: schemat Zod, limity, pdf.js, fragmenty, historia, maszyna stanów |
-| `src/api/`        | Klient backendu i orkiestracja analizy                                   |
-| `worker/src/`     | Cloudflare Worker: CORS, limity, prompt, dostawcy AI                     |
-| `docs/`           | Pamięć projektu: research, specyfikacja, plan, projekt UI, wdrożenie     |
-| `docs/06-…`       | Research, specyfikacja i plan dopracowania UI (stan: plan, przed kodem)  |
-| `AI_LOG.md`       | Dziennik pracy z AI — dopisuj wpis po każdej sesji                       |
+| Ścieżka           | Zawartość                                                                 |
+| ----------------- | ------------------------------------------------------------------------- |
+| `src/components/` | Komponenty React (tylko widok, bez logiki sieciowej)                      |
+| `src/lib/`        | Logika: schemat Zod, limity, pdf.js, fragmenty, historia, maszyna stanów  |
+| `src/api/`        | Klient backendu i orkiestracja analizy                                    |
+| `worker/src/`     | Cloudflare Worker: CORS, limity, prompt, dostawcy AI                      |
+| `docs/`           | Pamięć projektu: research, specyfikacja, plan, projekt UI, wdrożenie      |
+| `docs/06-…`       | Zasady UI: siatka 4 px, jedna lewa krawędź, typografia — czytaj przed CSS |
+| `AI_LOG.md`       | Dziennik pracy z AI — dopisuj wpis po każdej sesji                        |
 
 ## Polecenia
 

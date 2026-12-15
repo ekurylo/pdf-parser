@@ -5,13 +5,13 @@ kodu w `src/components/` i `src/styles/global.css`.
 
 Płótno projektu (prywatne, właściciel może je udostępnić): https://claude.ai/artifact/DbRaJeyjDZ6why13a6CKs1
 
-| Ekran                     | Komponent                                               |
-| ------------------------- | ------------------------------------------------------- |
-| 01 Stan pusty — wgrywanie | `Dropzone`, `PrivacyNotice`, `StepsList`, `HistoryList` |
-| 02 Wynik analizy          | `ResultView`                                            |
-| 03 Ładowanie              | `ProgressPanel`                                         |
-| 04 Błąd z ponowieniem     | `ErrorPanel`                                            |
-| 05 Wynik — 360 px         | te same komponenty, media query                         |
+| Ekran                     | Komponent                                                   |
+| ------------------------- | ----------------------------------------------------------- |
+| 01 Stan pusty — wgrywanie | `Dropzone`, `SamplePreview`, `PrivacyNotice`, `HistoryList` |
+| 02 Wynik analizy          | `ResultView`                                                |
+| 03 Ładowanie              | `ProgressPanel`                                             |
+| 04 Błąd z ponowieniem     | `ErrorPanel`                                                |
+| 05 Wynik — 360 px         | te same komponenty, media query                             |
 
 ## Referencja wizualna
 
@@ -23,30 +23,31 @@ i ~30 zmiennych potok Style Dictionary byłby przerostem formy.
 
 ## Tokeny
 
-| Token                | Wartość     | Źródło (motyw Dark) | Użycie                                    |
-| -------------------- | ----------- | ------------------- | ----------------------------------------- |
-| `--bg-primary`       | `#0A0A0A`   | neutral.950         | tło strony, tło JSON i nagłówków tabel    |
-| `--bg-secondary`     | `#171717`   | neutral.900         | karty, nagłówek                           |
-| `--bg-tertiary`      | `#262626`   | neutral.800         | przyciski drugorzędne, chipy              |
-| `--text-primary`     | `#FAFAFA`   | neutral.50          | tekst główny (ok. 17:1 na karcie)         |
-| `--text-secondary`   | `#D4D4D4`   | neutral.300         | lead, opisy (ok. 12:1)                    |
-| `--text-tertiary`    | `#A3A3A3`   | neutral.400         | tekst pomocniczy (ok. 7:1)                |
-| `--bg-accent`        | `#FF4C25`   | accent-primary      | akcja główna, fokus (ok. 5,4:1 na karcie) |
-| `--bg-accent-alpha`  | `#FF70511F` | accent-alpha        | aktywna strefa upuszczania, typ dokumentu |
-| `--border-primary`   | `#404040`   | neutral.700         | obramowania kontrolek                     |
-| `--border-secondary` | `#262626`   | neutral.800         | obramowania kart, linie tabel             |
-| `--text-error`       | `#F87171`   | red.400             | błędy                                     |
-| `--radius-lg … 2xl`  | 8 / 12 / 16 | Radius/Soft         | kontrolki / kafle / karty                 |
+Wartości z motywu „Dark" mojego wcześniejszego projektu; nazwy skrócone do ról.
+
+| Token           | Wartość       | Użycie                                       |
+| --------------- | ------------- | -------------------------------------------- |
+| `--bg`          | `#0A0A0A`     | tło strony, blok szczegółów błędu            |
+| `--panel`       | `#171717`     | panele                                       |
+| `--control`     | `#262626`     | przyciski drugorzędne, chipy                 |
+| `--line`        | biel 8%       | podziały sekcji i wierszy                    |
+| `--line-strong` | biel 14%      | ramki kontrolek, strefa upuszczania          |
+| `--text-1`      | `#FAFAFA`     | tekst główny (ok. 17:1 na panelu)            |
+| `--text-2`      | `#D4D4D4`     | opisy (ok. 12:1)                             |
+| `--text-3`      | `#A3A3A3`     | etykiety, tekst pomocniczy (ok. 7:1)         |
+| `--accent`      | `#FF4C25`     | akcja główna, fokus, aktywna zakładka i krok |
+| `--radius-*`    | 4 / 8 / 12 px | tagi / kontrolki i chipy / panele            |
 
 Tekst na przycisku głównym jest ciemny (`#0A0A0A`, ok. 5,9:1) — biały na `#FF4C25` miałby tylko
-ok. 3,3:1. Tokenu `placeholder` (neutral.500, ok. 4,2:1) nie używam do tekstu.
+ok. 3,3:1. Numery wierszy w podglądzie JSON (`#6B6B6B`) są dekoracyjne i niezaznaczalne.
 
-Typografia: Geist (tekst i nagłówki, wagi 500–700, ujemny tracking nagłówków jak w skali
-`title`/`h`), Geist Mono (dane, JSON) — hostowane lokalnie przez `@fontsource-variable`.
+Typografia: Geist i Geist Mono (`@fontsource-variable`), pięć stylów: tytuł 32/36, nagłówek 20/24,
+tekst 15/22, etykieta 13/16, mikro 11/14 wersalikami. Zasady wyrównań i odstępów oraz ich
+pomiar: [06-design-polish.md](06-design-polish.md).
 
 ## Zasady
 
-- Jedna akcja główna na ekran (pomarańczowy przycisk).
+- Jedna akcja główna na ekran (pomarańczowy przycisk); akcent nie służy do dekoracji.
 - Dane „maszynowe" (kwoty, daty, nazwy plików, JSON) krojem o stałej szerokości.
 - Informacja o wysyłce do API AI widoczna **przed** wgraniem pliku.
 - Ostrzeżenia bezpieczeństwa i informacja o OCR nad wynikami, nie w stopce.
