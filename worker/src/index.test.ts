@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FALLBACK_MAX_TEXT_CHARS, MAX_BODY_BYTES, MAX_TEXT_CHARS } from '../../src/lib/limits';
+import {
+  FALLBACK_MAX_TEXT_CHARS,
+  MAX_BODY_BYTES,
+  MAX_TEXT_CHARS,
+  PROVIDER_TIMEOUT_MS,
+} from '../../src/lib/limits';
 import { countSentences, looksLikeInjection, normalizeAiOutput } from './analyze';
 import type { Env } from './env';
 import worker from './index';
@@ -321,6 +326,41 @@ describe('analiza', () => {
     expect(response.status).toBe(502);
   });
 
+  it('po 429 od Gemini przechodzi na zapasowy model, bez drugiego wywołania Gemini', async () => {
+    const fetchMock = mockFetch(new Response('quota', { status: 429 }));
+    const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
+    const response = await worker.fetch(post(documentRequest), env({ AI: ai }));
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(ai.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('przerywa zawieszone wywołanie zapasowego modelu po limicie czasu', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch(new Error('network down'), new Error('network down'));
+      const ai = { run: vi.fn().mockReturnValue(new Promise(() => undefined)) };
+      const pending = worker.fetch(post(documentRequest), env({ AI: ai }));
+      await vi.advanceTimersByTimeAsync(PROVIDER_TIMEOUT_MS + 10);
+      const response = await pending;
+      expect(response.status).toBe(503);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('nie wysyła zbyt dużego łączenia do zapasowego modelu', async () => {
+    mockFetch(new Error('network down'), geminiReply(aiOutput()));
+    const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
+    const big = aiOutput({ summary: 'x'.repeat(FALLBACK_MAX_TEXT_CHARS) });
+    const response = await worker.fetch(
+      post({ mode: 'merge', fileName: 'a.pdf', pages: 90, partials: [big, aiOutput()] }),
+      env({ AI: ai }),
+    );
+    expect(response.status).toBe(200);
+    expect(ai.run).not.toHaveBeenCalled();
+  });
+
   it('po 429 od dostawcy nie ponawia u tego samego dostawcy', async () => {
     const fetchMock = mockFetch(new Response('quota', { status: 429 }), geminiReply(aiOutput()));
     const response = await worker.fetch(post(documentRequest), env());
@@ -438,6 +478,23 @@ describe('prompt injection', () => {
     expect(inside?.[1]).toBe(documentRequest.text);
   });
 
+  it('dodaje ostrzeżenie, gdy model zgłosi atak w tekście bez typowych fraz', async () => {
+    mockFetch(geminiReply(aiOutput({ promptInjectionSuspected: true })));
+    const response = await worker.fetch(post(documentRequest), env());
+    const body = await response.json<ResultBody>();
+    expect(looksLikeInjection(documentRequest.text)).toBe(false);
+    expect(body.result.meta.warnings.join(' ')).toContain('polecenie dla AI');
+  });
+
+  it('nie rozcina emoji na granicy przycięcia tekstu', () => {
+    const text = `${'a'.repeat(9)}😀b`;
+    const { prompt } = buildUserPrompt(
+      { ...documentRequest, mode: 'document', text, images: [] },
+      10,
+    );
+    expect(prompt).toContain(`${'a'.repeat(9)}\n<<<END:`);
+  });
+
   it('nie uznaje zwykłej wzmianki o „system prompt" za atak', () => {
     expect(
       looksLikeInjection('Oferta: wdrożenie chatbota, w tym konfiguracja system prompt.'),
@@ -453,6 +510,36 @@ describe('countSentences', () => {
       ),
     ).toBe(3);
     expect(countSentences('Jedno zdanie.')).toBe(1);
+  });
+
+  it.each([
+    [
+      'nazwa spółki na końcu zdania',
+      'Faktura wystawiona przez ABC sp. z o.o. Kwota brutto 1 230,00 zł. Termin płatności 14 dni.',
+      3,
+    ],
+    [
+      'inicjały i Dz. U.',
+      'Umowę podpisał J. Kowalski. Dotyczy wdrożenia (Dz. U. z 2023 r. poz. 1610). Wartość 10 zł. Koniec umowy.',
+      4,
+    ],
+    [
+      'nawias po nazwie spółki',
+      'Strony to Kwadrat S.A. (Zamawiający) i Nordwave. Umowę zawarto 12.03.2026 r. Kwota to 1.500,00 zł.',
+      3,
+    ],
+  ])('liczy poprawnie: %s', (_name, text, expected) => {
+    expect(countSentences(text)).toBe(expected);
+  });
+
+  it('nie dodaje ostrzeżenia o liczbie zdań dla pojedynczego fragmentu', async () => {
+    mockFetch(geminiReply(aiOutput({ summary: 'Krótko.' })));
+    const response = await worker.fetch(
+      post({ ...documentRequest, mode: 'chunk', part: 1, parts: 2 }),
+      env(),
+    );
+    const body = await response.json<ResultBody>();
+    expect(body.result.meta.warnings.join(' ')).not.toContain('zdani');
   });
 
   it('dodaje ostrzeżenie, gdy podsumowanie ma mniej niż 3 zdania', async () => {

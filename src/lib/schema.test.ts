@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAiOutput, parseAnalysisResult } from './schema';
+import { parseAiOutput, parseAnalysisResult, parseModelOutput } from './schema';
 
 function validResult(): Record<string, unknown> {
   return {
@@ -71,7 +71,6 @@ describe('parseAnalysisResult', () => {
     ['datę spoza ISO 8601', { dates: [{ date: '01.10.2026', context: 'termin' }] }],
     ['nieistniejącą datę', { dates: [{ date: '2026-02-30', context: 'termin' }] }],
     ['walutę spoza ISO 4217', { amounts: [{ value: 1, currency: 'zł', context: 'kwota' }] }],
-    ['nieistniejący kod waluty', { amounts: [{ value: 1, currency: 'XYZ', context: 'kwota' }] }],
     ['kwotę jako tekst', { amounts: [{ value: '12 500,00', currency: 'PLN', context: 'kwota' }] }],
     ['za mało kluczowych punktów', { keyPoints: ['jeden', 'dwa'] }],
     ['za dużo kluczowych punktów', { keyPoints: ['1', '2', '3', '4', '5', '6', '7', '8'] }],
@@ -109,5 +108,14 @@ describe('parseAiOutput', () => {
   it('odrzuca odpowiedź, która nie jest obiektem', () => {
     expect(parseAiOutput('to nie JSON').ok).toBe(false);
     expect(parseAiOutput(null).ok).toBe(false);
+  });
+});
+
+describe('parseModelOutput', () => {
+  it('odrzuca nieistniejący kod waluty tylko w odpowiedzi modelu', () => {
+    const patch = { amounts: [{ value: 1, currency: 'XYZ', context: 'kwota' }] };
+    expect(parseModelOutput(withPatch(patch)).ok).toBe(false);
+    // W widoku i w historii liczy się sam format — lista kodów zależy od przeglądarki.
+    expect(parseAnalysisResult(withPatch(patch)).ok).toBe(true);
   });
 });

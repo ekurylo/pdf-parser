@@ -20,14 +20,14 @@ const isoDate = z.iso.date();
 const KNOWN_CURRENCIES: ReadonlySet<string> | null =
   typeof Intl.supportedValuesOf === 'function' ? new Set(Intl.supportedValuesOf('currency')) : null;
 
-/** Kod waluty ISO 4217: trzy wielkie litery, istniejący kod. */
-const currencyCode = z
-  .string()
-  .regex(/^[A-Z]{3}$/, 'Oczekiwano kodu waluty ISO 4217')
-  .refine(
-    (code) => KNOWN_CURRENCIES === null || KNOWN_CURRENCIES.has(code),
-    'Nieznany kod waluty ISO 4217',
-  );
+const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'Oczekiwano kodu waluty ISO 4217');
+
+// Lista kodów pochodzi z ICU środowiska i w przeglądarce może być inna niż w Workerze,
+// dlatego sprawdzamy ją tylko przy odpowiedzi modelu, nie przy wyświetlaniu ani w historii.
+const knownCurrencyCode = currencyCode.refine(
+  (code) => KNOWN_CURRENCIES === null || KNOWN_CURRENCIES.has(code),
+  'Nieznany kod waluty ISO 4217',
+);
 
 /*
  * Wszystkie obiekty to z.object: pola spoza schematu (np. dopisane przez model) są
@@ -72,6 +72,7 @@ export const aiOutputSchema = z.object({
  * do meta.warnings i nie zostaje w wyniku jako osobne pole.
  */
 export const modelOutputSchema = aiOutputSchema.extend({
+  amounts: z.array(amountSchema.extend({ currency: knownCurrencyCode })),
   promptInjectionSuspected: z.boolean().optional(),
 });
 

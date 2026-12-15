@@ -95,6 +95,13 @@ function wrapAsData(content: string): string {
   return `<<<DOC:${nonce}>>>\n${content}\n<<<END:${nonce}>>>`;
 }
 
+/** Przycina tekst bez rozcinania pary surogatów (np. emoji) na granicy. */
+function cutAt(text: string, length: number): string {
+  const cut = text.slice(0, length);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
 export interface UserPrompt {
   prompt: string;
   /** true, gdy tekst dokumentu przycięto do limitu modelu. */
@@ -127,7 +134,7 @@ export function buildUserPrompt(request: AnalyzeRequest, maxTextChars: number | 
       ? `Pages ${request.images.map((image) => image.page).join(', ')} are scans without a text layer and are attached as images. Read them and treat their content as part of the document.`
       : '';
   const truncated = maxTextChars !== null && request.text.length > maxTextChars;
-  const text = truncated ? request.text.slice(0, maxTextChars) : request.text;
+  const text = truncated ? cutAt(request.text, maxTextChars) : request.text;
   const body = text.trim() === '' ? '(no text layer — see attached page images)' : text;
 
   return {

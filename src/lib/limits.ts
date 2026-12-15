@@ -39,5 +39,8 @@ export const CLIENT_TIMEOUT_MS = 32_000;
 /** Zapasowy model ma mniejsze okno kontekstu: tyle znaków tekstu dokumentu dostaje. */
 export const FALLBACK_MAX_TEXT_CHARS = 30_000;
 
+/** Ile czekamy na pobranie przykładowego pliku. */
+export const SAMPLE_TIMEOUT_MS = 15_000;
+
 /** Limit długości odpowiedzi modelu (tokeny). */
 export const MAX_OUTPUT_TOKENS = 8192;

@@ -126,7 +126,10 @@ async function attempt(provider: Provider, input: ModelInput): Promise<Attempt> 
  * „S.A." — w umowach często stoją na końcu zdania.
  */
 const ABBREVIATIONS =
-  /(?:^|[\s(])(sp|o\.o|nr|ul|tj|np|ok|pkt|ust|art|poz|godz|dr|inż|prof|al|tel|wg|zob|m\.in|im)\.$/i;
+  /(?:^|[\s(])(sp|nr|ul|tj|np|ok|pkt|ust|art|poz|godz|dr|inż|prof|al|tel|wg|zob|m\.in|im|dz|tzw|ww|jw)\.$/i;
+
+/** Inicjał: wielka litera z kropką („J. Kowalski", „Dz. U."). Bez flagi i — „r." to nie inicjał. */
+const INITIAL = /(?:^|[\s(])\p{Lu}\.$/u;
 
 function sentencesLabel(count: number): string {
   const lastTwo = count % 100;
@@ -141,12 +144,12 @@ function sentencesLabel(count: number): string {
  * skróty i liczby z kropką mogą ją zaburzyć.
  */
 export function countSentences(text: string): number {
-  const parts = text.trim().split(/(?<=[.!?…])\s+(?=[\p{Lu}\d„"(])/u);
+  const parts = text.trim().split(/(?<=[.!?…])\s+(?=[\p{Lu}\d„"])/u);
   let count = 0;
   let pending = '';
   for (const part of parts) {
     pending = pending === '' ? part : `${pending} ${part}`;
-    if (ABBREVIATIONS.test(pending)) continue;
+    if (ABBREVIATIONS.test(pending) || INITIAL.test(pending)) continue;
     count += 1;
     pending = '';
   }
@@ -177,7 +180,10 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   const images = request.mode === 'merge' ? [] : request.images;
   const hasText = request.mode === 'merge' || request.text.trim() !== '';
   // Dokument złożony wyłącznie ze skanów może przeanalizować tylko model czytający obrazy.
-  const canHandle = (candidate: Provider): boolean => hasText || candidate.supportsImages;
+  const mergeChars = request.mode === 'merge' ? JSON.stringify(request.partials).length : 0;
+  const canHandle = (candidate: Provider): boolean =>
+    (hasText || candidate.supportsImages) &&
+    (candidate.maxTextChars === null || mergeChars <= candidate.maxTextChars);
 
   const callFor = (candidate: Provider, hint?: string) => {
     const { prompt, truncated } = buildUserPrompt(request, candidate.maxTextChars);
@@ -225,11 +231,13 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   }
   if (call.truncated) {
     warnings.push(
-      'Zapasowy model AI przyjmuje krótszy tekst — przeanalizowano tylko początek dokumentu.',
+      request.mode === 'chunk'
+        ? `Zapasowy model AI przyjmuje krótszy tekst — z fragmentu ${request.part} przeanalizowano tylko początek.`
+        : 'Zapasowy model AI przyjmuje krótszy tekst — przeanalizowano tylko początek dokumentu.',
     );
   }
   const sentences = countSentences(result.data.summary);
-  if (sentences < 3 || sentences > 5) {
+  if (request.mode !== 'chunk' && (sentences < 3 || sentences > 5)) {
     warnings.push(`Podsumowanie ma ok. ${sentencesLabel(sentences)} zamiast oczekiwanych 3–5.`);
   }
 
