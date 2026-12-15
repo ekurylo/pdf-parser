@@ -25,5 +25,5 @@ export function downloadJson(result: AnalysisResult): void {
   // Zwolnienie adresu po zakończeniu bieżącego zadania — część przeglądarek inaczej anuluje pobieranie.
   window.setTimeout(() => {
     URL.revokeObjectURL(url);
-  }, 0);
+  }, 30_000);
 }

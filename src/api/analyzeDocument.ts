@@ -30,7 +30,7 @@ function withMeta(
       analyzedAt: result.meta?.analyzedAt ?? new Date().toISOString(),
       model: result.meta?.model ?? 'nieznany',
       ocrPages: result.meta?.ocrPages ?? [],
-      truncated,
+      truncated: truncated || (result.meta?.truncated ?? false),
       warnings,
     },
   };
@@ -61,7 +61,7 @@ export async function analyzeDocument(
   const total = chunks.length + 1;
   const partials: AnalysisResult[] = [];
   // Każdy skan idzie raz, razem z fragmentem, w którym leży jego strona.
-  const imagesPerChunk = assignScansToChunks(chunks, scanImages);
+  const imagesPerChunk = assignScansToChunks(chunks, scanImages, truncated);
   for (const [index, text] of chunks.entries()) {
     onProgress({ current: index + 1, total });
     const images = imagesPerChunk[index] ?? [];
@@ -86,6 +86,7 @@ export async function analyzeDocument(
       meta: merged.meta && {
         ...merged.meta,
         ocrPages,
+        truncated: partials.some((partial) => partial.meta?.truncated === true),
         warnings: [...new Set([...warnings, ...merged.meta.warnings])],
       },
     },

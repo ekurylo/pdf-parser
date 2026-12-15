@@ -44,6 +44,7 @@ export interface ChunkPlan {
 export function assignScansToChunks<T extends { page: number }>(
   chunks: string[],
   scans: T[],
+  tailDropped = false,
 ): T[][] {
   const lastPages = chunks.map((chunk) => {
     const pages = [...chunk.matchAll(/\[Strona (\d+)\]/g)].map((match) => Number(match[1]));
@@ -52,6 +53,7 @@ export function assignScansToChunks<T extends { page: number }>(
   const assigned: T[][] = chunks.map(() => []);
   for (const scan of scans) {
     const index = lastPages.findIndex((lastPage) => lastPage >= scan.page);
+    if (index === -1 && tailDropped) continue;
     assigned[index === -1 ? chunks.length - 1 : index]?.push(scan);
   }
   return assigned;

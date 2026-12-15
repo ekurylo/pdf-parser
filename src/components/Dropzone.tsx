@@ -1,4 +1,4 @@
-import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
 import { UploadIcon } from './icons';
 
 interface DropzoneProps {
@@ -12,19 +12,6 @@ interface DropzoneProps {
 export function Dropzone({ onFile, onSample, samplePending }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-
-  // Plik upuszczony obok strefy przeglądarka otworzyłaby w karcie i stan aplikacji by przepadł.
-  useEffect(() => {
-    const block = (event: globalThis.DragEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('dragover', block);
-    window.addEventListener('drop', block);
-    return () => {
-      window.removeEventListener('dragover', block);
-      window.removeEventListener('drop', block);
-    };
-  }, []);
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -83,7 +70,7 @@ export function Dropzone({ onFile, onSample, samplePending }: DropzoneProps) {
             type="button"
             className="btn btn--secondary"
             onClick={onSample}
-            disabled={samplePending}
+            aria-disabled={samplePending}
           >
             {samplePending ? 'Pobieranie przykładu…' : 'Użyj przykładowej oferty'}
           </button>

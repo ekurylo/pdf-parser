@@ -54,22 +54,18 @@ function StepIcon({ status }: { status: StepStatus }) {
   );
 }
 
-/** Sekundy od rozpoczęcia bieżącego kroku; zmiana `stepKey` zeruje licznik. */
 function useElapsedSeconds(stepKey: string): number {
-  const [now, setNow] = useState(() => Date.now());
-  const [start, setStart] = useState(() => ({ key: stepKey, at: Date.now() }));
-  // Nowy krok = nowy punkt startu (wzorzec „stan zależny od propsów", bez efektu).
-  if (start.key !== stepKey) setStart({ key: stepKey, at: now });
-
+  const [elapsed, setElapsed] = useState({ key: stepKey, seconds: 0 });
   useEffect(() => {
+    const startedAt = Date.now();
     const timer = window.setInterval(() => {
-      setNow(Date.now());
+      setElapsed({ key: stepKey, seconds: Math.floor((Date.now() - startedAt) / 1000) });
     }, 1000);
     return () => {
       window.clearInterval(timer);
     };
-  }, []);
-  return Math.max(0, Math.floor((now - start.at) / 1000));
+  }, [stepKey]);
+  return elapsed.key === stepKey ? elapsed.seconds : 0;
 }
 
 /** F-06: stan ładowania z opisem, co się właśnie dzieje. */

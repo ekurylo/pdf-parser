@@ -8,6 +8,7 @@ import { ProgressPanel } from './components/ProgressPanel';
 import { ResultView } from './components/ResultView';
 import { SamplePreview } from './components/SamplePreview';
 import { addToHistory, clearHistory, loadHistory } from './lib/history';
+import { SAMPLE_TIMEOUT_MS } from './lib/limits';
 import type { AnalysisResult } from './lib/schema';
 import { type AnalysisState, useAnalysis } from './lib/useAnalysis';
 
@@ -33,12 +34,21 @@ export function App() {
     previousStatus.current = state.status;
   }, [state.status]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Upuszczony poza strefą plik przeglądarka otworzyłaby w karcie, gubiąc stan aplikacji.
+    const block = (event: DragEvent) => {
+      event.preventDefault();
+      const inDropzone = event.target instanceof Element && event.target.closest('.dropzone');
+      if (event.dataTransfer && !inDropzone) event.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => {
+      window.removeEventListener('dragover', block);
+      window.removeEventListener('drop', block);
       sampleAbortRef.current?.abort();
-    },
-    [],
-  );
+    };
+  }, []);
 
   /** Każda inna akcja unieważnia trwające pobieranie przykładu i stary komunikat o nim. */
   function dropSample() {
@@ -72,7 +82,7 @@ export function App() {
     try {
       // BASE_URL uwzględnia podkatalog GitHub Pages (/<repo>/).
       const response = await fetch(`${import.meta.env.BASE_URL}sample/${SAMPLE_FILE_NAME}`, {
-        signal: controller.signal,
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(SAMPLE_TIMEOUT_MS)]),
       });
       if (!response.ok) throw new Error('sample');
       const blob = await response.blob();

@@ -159,5 +159,9 @@ describe('assignScansToChunks', () => {
       [{ page: 2 }],
       [{ page: 3 }, { page: 5 }, { page: 9 }],
     ]);
+    expect(assignScansToChunks(chunks, scans, true)).toEqual([
+      [{ page: 2 }],
+      [{ page: 3 }, { page: 5 }],
+    ]);
   });
 });

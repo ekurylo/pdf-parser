@@ -185,7 +185,7 @@ h2[tabindex='-1']:focus {
   width: 100%;
   max-width: 1120px;
   margin-inline: auto;
-  padding-inline: 32px;
+  padding-inline: max(32px, env(safe-area-inset-left)) max(32px, env(safe-area-inset-right));
 }
 
 .top {
@@ -314,7 +314,7 @@ h2[tabindex='-1']:focus {
 }
 
 /* Pobieranie przykładu: przycisk nieaktywny, bez efektów hover i wciśnięcia. */
-.btn--secondary:disabled {
+.btn--secondary[aria-disabled='true'] {
   background: var(--control);
   color: var(--text-3);
   cursor: progress;
@@ -1157,7 +1157,7 @@ h2[tabindex='-1']:focus {
 /* ---------- Telefon (od 360 px): cele dotyku 44 px ---------- */
 @media (max-width: 559px) {
   .wrap {
-    padding-inline: 16px;
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
 
   .main {

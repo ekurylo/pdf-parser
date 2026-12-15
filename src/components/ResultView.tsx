@@ -186,13 +186,15 @@ export function ResultView({ result }: ResultViewProps) {
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const copyTimerRef = useRef<number | undefined>(undefined);
+  const mountedRef = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       window.clearTimeout(copyTimerRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
   const { document: doc } = result;
 
   useEffect(() => {
@@ -207,6 +209,7 @@ export function ResultView({ result }: ResultViewProps) {
       setCopyState('failed');
     }
     // Kolejny klik zaczyna odliczanie od nowa, zamiast dać się skasować staremu timerowi.
+    if (!mountedRef.current) return;
     window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {
       setCopyState('idle');
