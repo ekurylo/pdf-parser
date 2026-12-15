@@ -2,8 +2,9 @@ export interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
-export interface RateLimiter {
-  limit(options: { key: string }): Promise<{ success: boolean }>;
+export interface LimiterNamespace {
+  idFromName(name: string): unknown;
+  get(id: never): { fetch(input: string): Promise<Response> };
 }
 
 export interface Env {
@@ -12,6 +13,5 @@ export interface Env {
   GEMINI_MODEL: string;
   FALLBACK_MODEL: string;
   AI?: AiBinding;
-  RATE_LIMITER?: RateLimiter;
-  GLOBAL_LIMITER?: RateLimiter;
+  LIMITER?: LimiterNamespace;
 }

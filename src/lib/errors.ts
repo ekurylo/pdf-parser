@@ -8,6 +8,7 @@ export type AppErrorCode =
   | 'NETWORK'
   | 'TIMEOUT'
   | 'RATE_LIMITED'
+  | 'DAILY_LIMIT'
   | 'AI_UNAVAILABLE'
   | 'INVALID_AI_RESPONSE'
   | 'INVALID_REQUEST'
@@ -65,6 +66,12 @@ const INFO: Record<AppErrorCode, ErrorInfo> = {
     title: 'Zbyt wiele analiz naraz',
     message: 'Osiągnięto limit żądań. Odczekaj minutę i spróbuj ponownie.',
     retryable: true,
+  },
+  DAILY_LIMIT: {
+    title: 'Dzienny limit demo wyczerpany',
+    message:
+      'Demo działa na darmowym planie dostawcy AI i dzisiejsza pula analiz się skończyła. Spróbuj ponownie jutro.',
+    retryable: false,
   },
   AI_UNAVAILABLE: {
     title: 'Usługa AI jest chwilowo niedostępna',

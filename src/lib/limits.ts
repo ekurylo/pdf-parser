@@ -27,3 +27,13 @@ export const FALLBACK_MAX_TEXT_CHARS = 30_000;
 export const SAMPLE_TIMEOUT_MS = 15_000;
 
 export const MAX_OUTPUT_TOKENS = 8192;
+
+export const RATE_LIMIT_WINDOW_MS = 60_000;
+
+// Długi dokument to do 7 żądań (6 fragmentów + łączenie).
+export const RATE_LIMIT_PER_IP = 8;
+
+export const RATE_LIMIT_GLOBAL = 12;
+
+// Poniżej dziennego limitu darmowego planu Gemini, żeby demo przetrwało 14 dni.
+export const DAILY_REQUEST_LIMIT = 200;

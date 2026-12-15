@@ -9,10 +9,10 @@
     "FALLBACK_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
   },
   "ai": { "binding": "AI" },
-  // Na IP 8/min: długi dokument to do 7 żądań (6 fragmentów + łączenie).
-  "ratelimits": [
-    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } },
-    { "name": "GLOBAL_LIMITER", "namespace_id": "1002", "simple": { "limit": 12, "period": 60 } },
-  ],
+  // Licznik żądań: jeden Durable Object (wartości limitów w src/lib/limits.ts).
+  "durable_objects": {
+    "bindings": [{ "name": "LIMITER", "class_name": "RateLimiterObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiterObject"] }],
   // Klucz Gemini to sekret: npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.jsonc
 }

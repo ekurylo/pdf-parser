@@ -3,6 +3,8 @@ import { analyze } from './analyze';
 import type { Env } from './env';
 import { ApiError } from './errors';
 import { createProviders } from './providers';
+
+export { RateLimiterObject } from './limiter';
 import { analyzeRequestSchema } from './request';
 
 function allowedOrigins(env: Env): string[] {
@@ -76,15 +78,19 @@ async function readJsonBody(request: Request): Promise<unknown> {
 
 // Origin można podrobić poza przeglądarką, więc darmową kwotę AI chronią limity, nie CORS.
 async function enforceRateLimits(request: Request, env: Env): Promise<void> {
-  if (env.RATE_LIMITER !== undefined) {
-    const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-    if (!(await env.RATE_LIMITER.limit({ key })).success) throw new ApiError('RATE_LIMITED');
+  if (env.LIMITER === undefined) return;
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+  let verdict: unknown;
+  try {
+    const stub = env.LIMITER.get(env.LIMITER.idFromName('global') as never);
+    const response = await stub.fetch(`https://limiter/check?ip=${encodeURIComponent(ip)}`);
+    verdict = (await response.json<{ verdict?: unknown }>()).verdict;
+  } catch {
+    // Awaria licznika nie wyłącza demo; wtedy chronią limity rozmiaru i dostawcy.
+    return;
   }
-  if (env.GLOBAL_LIMITER !== undefined) {
-    if (!(await env.GLOBAL_LIMITER.limit({ key: 'global' })).success) {
-      throw new ApiError('RATE_LIMITED');
-    }
-  }
+  if (verdict === 'minute') throw new ApiError('RATE_LIMITED');
+  if (verdict === 'day') throw new ApiError('DAILY_LIMIT');
 }
 
 async function handle(request: Request, env: Env, origin: string): Promise<Response> {

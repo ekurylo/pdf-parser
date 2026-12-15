@@ -13,6 +13,7 @@ const SERVER_CODES: Record<ApiErrorCode, AppErrorCode> = {
   NOT_FOUND: 'CONFIG',
   METHOD_NOT_ALLOWED: 'CONFIG',
   RATE_LIMITED: 'RATE_LIMITED',
+  DAILY_LIMIT: 'DAILY_LIMIT',
   AI_UNAVAILABLE: 'AI_UNAVAILABLE',
   INVALID_AI_RESPONSE: 'INVALID_AI_RESPONSE',
   INVALID_REQUEST: 'INVALID_REQUEST',
@@ -28,7 +29,6 @@ function apiUrl(): string {
 }
 
 async function readError(response: Response): Promise<AppError> {
-  if (response.status === 429) return new AppError('RATE_LIMITED');
   try {
     const parsed = errorBodySchema.safeParse(await response.json());
     if (parsed.success) {
@@ -39,6 +39,7 @@ async function readError(response: Response): Promise<AppError> {
   } catch {
     // Ciało nie jest JSON-em — niżej zwracamy błąd ogólny.
   }
+  if (response.status === 429) return new AppError('RATE_LIMITED');
   return new AppError(response.status >= 500 ? 'AI_UNAVAILABLE' : 'UNKNOWN');
 }
 

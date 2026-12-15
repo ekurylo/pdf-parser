@@ -28,8 +28,20 @@ function aiOutput(overrides: Record<string, unknown> = {}): Record<string, unkno
   };
 }
 
-function limiter(success: boolean) {
-  return { limit: vi.fn().mockResolvedValue({ success }) };
+function limiterNamespace(verdict: 'ok' | 'minute' | 'day' | Error) {
+  const urls: string[] = [];
+  const namespace = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: (url: string) => {
+        urls.push(url);
+        return verdict instanceof Error
+          ? Promise.reject(verdict)
+          : Promise.resolve(Response.json({ verdict }));
+      },
+    }),
+  };
+  return { namespace, urls };
 }
 
 function geminiReply(payload: unknown): Response {
@@ -196,31 +208,50 @@ describe('limity i walidacja żądania', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('zwraca 429 po przekroczeniu limitu na IP i nie wywołuje modelu', async () => {
+  it('pyta licznik o adres IP i zwraca 429, gdy limit minutowy jest wyczerpany', async () => {
     const fetchMock = mockFetch();
-    const perIp = limiter(false);
+    const limiter = limiterNamespace('minute');
     const request = post(documentRequest, { Origin: ORIGIN, 'CF-Connecting-IP': '203.0.113.7' });
-    const response = await worker.fetch(request, env({ RATE_LIMITER: perIp }));
+    const response = await worker.fetch(request, env({ LIMITER: limiter.namespace }));
     expect(response.status).toBe(429);
-    expect(perIp.limit).toHaveBeenCalledWith({ key: '203.0.113.7' });
+    expect((await response.json<ErrorBody>()).error.code).toBe('RATE_LIMITED');
+    expect(limiter.urls[0]).toContain('ip=203.0.113.7');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('zwraca 429 po przekroczeniu limitu wspólnego dla wszystkich', async () => {
+  it('zwraca DAILY_LIMIT, gdy dzienna pula jest wyczerpana', async () => {
     const fetchMock = mockFetch();
-    const global = limiter(false);
     const response = await worker.fetch(
       post(documentRequest),
-      env({ RATE_LIMITER: limiter(true), GLOBAL_LIMITER: global }),
+      env({ LIMITER: limiterNamespace('day').namespace }),
     );
     expect(response.status).toBe(429);
-    expect(global.limit).toHaveBeenCalledWith({ key: 'global' });
+    expect((await response.json<ErrorBody>()).error.code).toBe('DAILY_LIMIT');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('nie blokuje demo, gdy licznik jest niedostępny', async () => {
+    mockFetch(geminiReply(aiOutput()));
+    const response = await worker.fetch(
+      post(documentRequest),
+      env({ LIMITER: limiterNamespace(new Error('down')).namespace }),
+    );
+    expect(response.status).toBe(200);
   });
 
   it('nieoczekiwany wyjątek zwraca 500 bez szczegółów', async () => {
-    const broken = { limit: vi.fn().mockRejectedValue(new Error('binding exploded')) };
-    const response = await worker.fetch(post(documentRequest), env({ RATE_LIMITER: broken }));
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('stream exploded'));
+      },
+    });
+    const request = new Request('https://api.example/analyze', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    const response = await worker.fetch(request, env());
     const body = await response.json<ErrorBody>();
     expect(response.status).toBe(500);
     expect(body.error.code).toBe('INTERNAL_ERROR');
