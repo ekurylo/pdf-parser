@@ -9,6 +9,12 @@ import {
 import { countSentences, looksLikeInjection, normalizeAiOutput } from './analyze';
 import type { Env } from './env';
 import worker from './index';
+
+// Paus między ponowieniami nie czekamy w testach — liczy się kolejność i liczba prób.
+vi.mock('../../src/lib/limits', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/limits')>()),
+  PRIMARY_RETRY_DELAYS_MS: [0, 0, 0],
+}));
 import { buildUserPrompt } from './prompt';
 
 const ORIGIN = 'https://demo.example';
@@ -322,6 +328,7 @@ describe('analiza', () => {
       new Response('upstream error', { status: 500 }),
       new Response('upstream error', { status: 503 }),
       new Response('upstream error', { status: 503 }),
+      new Response('upstream error', { status: 503 }),
     );
     const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
     const request = { ...documentRequest, images: [{ page: 2, data: 'AAAA' }] };
@@ -332,14 +339,20 @@ describe('analiza', () => {
     expect(body.result.meta.model).toBe('fallback-test');
     expect(body.result.meta.ocrPages).toEqual([]);
     expect(body.result.meta.warnings.join(' ')).toContain('skanów');
-    // Najpierw dwa krótkie ponowienia Gemini, dopiero potem model zapasowy.
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // Najpierw trzy krótkie ponowienia Gemini, dopiero potem model zapasowy.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(ai.run).toHaveBeenCalledTimes(1);
   });
 
   it('po serii 503 przechodzi na zapasowy model Gemini, zanim użyje Workers AI', async () => {
     const overloaded = () => new Response('overloaded', { status: 503 });
-    const fetchMock = mockFetch(overloaded(), overloaded(), overloaded(), geminiReply(aiOutput()));
+    const fetchMock = mockFetch(
+      overloaded(),
+      overloaded(),
+      overloaded(),
+      overloaded(),
+      geminiReply(aiOutput()),
+    );
     const ai = { run: vi.fn() };
     const request = { ...documentRequest, images: [{ page: 2, data: 'AAAA' }] };
     const response = await worker.fetch(
@@ -347,7 +360,7 @@ describe('analiza', () => {
       env({ AI: ai, GEMINI_BACKUP_MODEL: 'gemini-backup' }),
     );
     const body = await response.json<ResultBody>();
-    const [backupUrl, backupInit] = fetchMock.mock.calls[3] as [string, RequestInit];
+    const [backupUrl, backupInit] = fetchMock.mock.calls[4] as [string, RequestInit];
 
     expect(response.status).toBe(200);
     expect(body.result.meta.model).toBe('gemini-backup');
@@ -359,7 +372,13 @@ describe('analiza', () => {
 
   it('podaje w szczegółach błędu kod przyczyny każdej nieudanej próby', async () => {
     const overloaded = () => new Response('overloaded', { status: 503 });
-    mockFetch(overloaded(), overloaded(), overloaded(), new Response('quota', { status: 429 }));
+    mockFetch(
+      overloaded(),
+      overloaded(),
+      overloaded(),
+      overloaded(),
+      new Response('quota', { status: 429 }),
+    );
     const response = await worker.fetch(
       post(documentRequest),
       env({ GEMINI_BACKUP_MODEL: 'gemini-backup' }),
@@ -367,7 +386,7 @@ describe('analiza', () => {
     const body = await response.json<ErrorBody & { error: { details: string } }>();
     expect(response.status).toBe(503);
     expect(body.error.details).toBe(
-      'gemini-test:http_503 · gemini-test:http_503 · gemini-test:http_503 · gemini-backup:rate_limited',
+      'gemini-test:http_503 · gemini-test:http_503 · gemini-test:http_503 · gemini-test:http_503 · gemini-backup:rate_limited',
     );
   });
 
@@ -428,7 +447,7 @@ describe('analiza', () => {
       mockFetch(new Error('network down'), new Error('network down'));
       const ai = { run: vi.fn().mockReturnValue(new Promise(() => undefined)) };
       const pending = worker.fetch(post(documentRequest), env({ AI: ai }));
-      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS + 5_000);
+      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS + 1_000);
       const response = await pending;
       expect(response.status).toBe(503);
     } finally {

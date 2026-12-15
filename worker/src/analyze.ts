@@ -1,5 +1,5 @@
 import { type AiOutput, type AnalysisResult, parseModelOutput } from '../../src/lib/schema';
-import { PRIMARY_RETRY_DELAYS_MS } from '../../src/lib/limits';
+import { ANALYZE_BUDGET_MS, PRIMARY_RETRY_DELAYS_MS } from '../../src/lib/limits';
 import { ApiError } from './errors';
 import { buildRetryHint, buildUserPrompt } from './prompt';
 import { type ModelInput, type Provider, ProviderError } from './providers';
@@ -187,6 +187,10 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   if (!canHandle(primary)) throw new ApiError('AI_UNAVAILABLE');
   const failures: string[] = [];
   const fail = (candidate: Provider, code: string) => failures.push(`${candidate.model}:${code}`);
+  const startedAt = deps.now().getTime();
+  // Kolejna próba tylko wtedy, gdy zdąży przed końcem budżetu (inaczej przeglądarka i tak zrezygnuje).
+  const fits = (candidate: Provider, pause = 0) =>
+    deps.now().getTime() - startedAt + pause + candidate.timeoutMs <= ANALYZE_BUDGET_MS;
 
   let provider = primary;
   let call = callFor(provider);
@@ -194,6 +198,7 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
 
   for (const delay of PRIMARY_RETRY_DELAYS_MS) {
     if (result.ok || result.kind !== 'transport' || !isTransient(result.code)) break;
+    if (!fits(provider, delay)) break;
     fail(provider, result.code);
     await sleep(delay);
     result = await attempt(provider, call.input);
@@ -207,7 +212,7 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   // Awaria transportu: kolejni dostawcy z listy, po jednej próbie każdy.
   for (const backup of backups) {
     if (result.ok || result.kind !== 'transport') break;
-    if (!canHandle(backup)) continue;
+    if (!canHandle(backup) || !fits(backup)) continue;
     fail(provider, result.code);
     provider = backup;
     call = callFor(provider);

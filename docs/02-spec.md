@@ -19,7 +19,7 @@ Najważniejsze decyzje:
 2. **Jeden schemat Zod** (`src/lib/schema.ts`) importują frontend i Worker.
 3. **Model nie wypełnia `fileName` ani `pages`** — zna je kod, więc model nie ma czego zgadywać.
 4. **Ponowienia:** błędna odpowiedź modelu → 1 ponowienie z podpowiedzią (brief). Przejściowa awaria
-   Gemini (503, sieć) → do 2 krótkich ponowień, potem kolejni dostawcy z listy po jednej próbie:
+   Gemini (503, sieć) → do 3 ponowień z przerwami 1 / 2,5 / 4 s, potem kolejni dostawcy z listy po jednej próbie:
    zapasowy model Gemini (`GEMINI_BACKUP_MODEL`, osobna pula mocy, czyta skany), na końcu Workers AI;
    429 lub limit czasu → od razu następny dostawca. Na produkcji Gemini zwracał 503 w ok. połowie żądań, a model zapasowy nie zdążał
    przeanalizować całej umowy.

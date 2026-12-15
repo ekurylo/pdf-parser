@@ -35,16 +35,16 @@ React SPA (GitHub Pages) ──POST /analyze──▶ Cloudflare Worker ──�
 
 ### Decisions
 
-| Decision                                                                                          | Why                                                                                                                                |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Text is extracted in the browser, not the server                                                  | The file never leaves the device; requests stay small; the backend stays a thin proxy                                              |
-| One Zod schema for both sides                                                                     | The contract cannot drift; validated in the Worker **and** before display                                                          |
-| `fileName` and `pages` are set by code                                                            | The model does not guess what it cannot see                                                                                        |
-| Invalid answer: 1 retry; Gemini 503: 2 quick retries, then a backup Gemini model, then Workers AI | The brief's "1 retry" rule; Gemini's free tier often returns 503 under load, and the fallback model is too slow for long documents |
-| Gemini Flash-Lite, Workers AI as fallback                                                         | Whole document in one request, reads scans, free tier; fallback needs no extra key                                                 |
-| Scans are read by the model, not tesseract.js                                                     | Better Polish OCR, no ~6 MB download in the browser                                                                                |
-| No router                                                                                         | One view, so no 404 problem on GitHub Pages                                                                                        |
-| Plain CSS, no framework                                                                           | Fewer dependencies; every line can be explained                                                                                    |
+| Decision                                                                                                | Why                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Text is extracted in the browser, not the server                                                        | The file never leaves the device; requests stay small; the backend stays a thin proxy                                              |
+| One Zod schema for both sides                                                                           | The contract cannot drift; validated in the Worker **and** before display                                                          |
+| `fileName` and `pages` are set by code                                                                  | The model does not guess what it cannot see                                                                                        |
+| Invalid answer: 1 retry; Gemini 503: 3 retries with pauses, then a backup Gemini model, then Workers AI | The brief's "1 retry" rule; Gemini's free tier often returns 503 under load, and the fallback model is too slow for long documents |
+| Gemini Flash-Lite, Workers AI as fallback                                                               | Whole document in one request, reads scans, free tier; fallback needs no extra key                                                 |
+| Scans are read by the model, not tesseract.js                                                           | Better Polish OCR, no ~6 MB download in the browser                                                                                |
+| No router                                                                                               | One view, so no 404 problem on GitHub Pages                                                                                        |
+| Plain CSS, no framework                                                                                 | Fewer dependencies; every line can be explained                                                                                    |
 
 Details: [research](docs/01-research.md) · [specification](docs/02-spec.md) ·
 [plan](docs/03-plan.md) · [UI design](docs/04-design.md) ·
@@ -129,8 +129,9 @@ Step-by-step deployment: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
 
 - **Free API limits.** Under heavy traffic an analysis may briefly fail with "too many requests".
   The demo stops at 200 analyses per day (UTC) so the free quota lasts for the whole review period.
-- **Time:** a typical analysis takes 10–20 s. Gemini gets up to 25 s per call, so a retry or a
-  switch to the fallback model can take longer than the brief's 30 s target.
+- **Time:** a typical analysis takes 7–20 s. When Gemini is overloaded (HTTP 503 from Google, which
+  the AI Studio usage page confirms), retries and the fallback model can take up to 55 s — longer than
+  the brief's 30 s target. If even that fails, the user gets an error with a retry button.
 - **Summary sentence count** is approximate (abbreviations such as "r." or "S.A."). A summary
   outside 3–5 sentences gets a warning, not a rejection.
 - **The fallback model** gets at most 30,000 characters of text and cannot read scans; a document

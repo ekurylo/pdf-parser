@@ -22,6 +22,7 @@ export interface Provider {
   model: string;
   supportsImages: boolean;
   maxTextChars: number | null;
+  timeoutMs: number;
   generate(input: ModelInput): Promise<string>;
 }
 
@@ -65,6 +66,7 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
     model,
     supportsImages: true,
     maxTextChars: null,
+    timeoutMs: PRIMARY_TIMEOUT_MS,
     async generate({ prompt, images }) {
       const parts: Record<string, unknown>[] = [{ text: prompt }];
       for (const image of images) {
@@ -120,6 +122,7 @@ function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Pro
     model,
     supportsImages: false,
     maxTextChars: FALLBACK_MAX_TEXT_CHARS,
+    timeoutMs: FALLBACK_TIMEOUT_MS,
     async generate({ prompt }) {
       const raw = await withTimeout(
         ai.run(model, {
