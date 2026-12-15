@@ -45,7 +45,7 @@ gh variable set VITE_API_URL --body "https://pdf-insight-api.<konto>.workers.dev
 ```
 
 ```bash
-gh api -X POST repos/{owner}/pdf-insight/pages -f build_type=workflow
+gh api -X POST repos/{owner}/pdf-parser/pages -f build_type=workflow
 ```
 
 (Alternatywnie: Settings → Pages → Source: **GitHub Actions**.)
@@ -55,7 +55,7 @@ git push -u origin main
 ```
 
 Workflow „CI i deploy" wykona lint › typecheck › testy › build › deploy. Adres demo:
-`https://<twoj-login>.github.io/pdf-insight/`.
+`https://<twoj-login>.github.io/pdf-parser/`.
 
 ## 4. (Opcjonalnie) automatyczny deploy Workera
 

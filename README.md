@@ -3,7 +3,7 @@
 Aplikacja webowa, która wczytuje plik PDF, tworzy krótkie podsumowanie i zamienia treść
 w uporządkowane dane JSON.
 
-- **Demo:** https://ekurylo.github.io/pdf-insight/ <!-- TODO: potwierdź adres po wdrożeniu -->
+- **Demo:** https://ekurylo.github.io/pdf-parser/
 - **Dziennik pracy z AI:** [AI_LOG.md](AI_LOG.md)
 - **Dokumentacja projektu:** [docs/](docs/)
 
@@ -105,7 +105,7 @@ npm run dev
 | Zmienna           | Gdzie                                | Opis                                            |
 | ----------------- | ------------------------------------ | ----------------------------------------------- |
 | `VITE_API_URL`    | `.env` / zmienna repozytorium GitHub | Adres Workera (to nie jest sekret)              |
-| `BASE_PATH`       | build (ustawia workflow)             | Podkatalog GitHub Pages, np. `/pdf-insight/`    |
+| `BASE_PATH`       | build (ustawia workflow)             | Podkatalog GitHub Pages, np. `/pdf-parser/`     |
 | `GEMINI_API_KEY`  | sekret Workera / `worker/.dev.vars`  | Klucz Google AI Studio — **tylko backend**      |
 | `ALLOWED_ORIGINS` | `worker/wrangler.jsonc`              | Dozwolone originy CORS, rozdzielone przecinkami |
 | `GEMINI_MODEL`    | `worker/wrangler.jsonc`              | Identyfikator modelu głównego                   |

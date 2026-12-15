@@ -22,7 +22,7 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 - `npm run lint` — ESLint + Prettier (musi przejść przed commitem)
 - `npm run typecheck` — TypeScript strict dla frontu, Workera i konfiguracji
 - `npm test` — Vitest
-- `BASE_PATH=/pdf-insight/ npm run build && BASE_PATH=/pdf-insight/ npm run preview` — sprawdzenie
+- `BASE_PATH=/pdf-parser/ npm run build && BASE_PATH=/pdf-parser/ npm run preview` — sprawdzenie
   builda dokładnie tak, jak serwuje go GitHub Pages (obie komendy z tym samym `BASE_PATH`!)
 
 ## Zasady, których nie wolno łamać
