@@ -44,9 +44,22 @@ describe('parseAnalysisResult', () => {
     expect(outcome.ok).toBe(true);
   });
 
-  it('zachowuje dodatkowe pola (pola można dodawać)', () => {
+  it('usuwa pola spoza schematu — dodatkowe pola dodajemy jawnie w schemacie (meta)', () => {
     const outcome = parseAnalysisResult(withPatch({ extra: { foo: 1 } }));
-    expect(outcome.ok && 'extra' in outcome.data).toBe(true);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.ok && 'extra' in outcome.data).toBe(false);
+  });
+
+  it('przepuszcza zadeklarowane dodatkowe pole meta', () => {
+    const meta = {
+      analyzedAt: '2026-12-15T13:02:11Z',
+      model: 'gemini',
+      ocrPages: [11],
+      truncated: false,
+      warnings: [],
+    };
+    const outcome = parseAnalysisResult(withPatch({ meta }));
+    expect(outcome.ok && outcome.data.meta).toEqual(meta);
   });
 
   it('odrzuca wynik bez wymaganego pola (pól nie można usuwać)', () => {
@@ -58,6 +71,7 @@ describe('parseAnalysisResult', () => {
     ['datę spoza ISO 8601', { dates: [{ date: '01.10.2026', context: 'termin' }] }],
     ['nieistniejącą datę', { dates: [{ date: '2026-02-30', context: 'termin' }] }],
     ['walutę spoza ISO 4217', { amounts: [{ value: 1, currency: 'zł', context: 'kwota' }] }],
+    ['nieistniejący kod waluty', { amounts: [{ value: 1, currency: 'XYZ', context: 'kwota' }] }],
     ['kwotę jako tekst', { amounts: [{ value: '12 500,00', currency: 'PLN', context: 'kwota' }] }],
     ['za mało kluczowych punktów', { keyPoints: ['jeden', 'dwa'] }],
     ['za dużo kluczowych punktów', { keyPoints: ['1', '2', '3', '4', '5', '6', '7', '8'] }],

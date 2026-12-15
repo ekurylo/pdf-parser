@@ -7,7 +7,8 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'AI_UNAVAILABLE'
   | 'INVALID_AI_RESPONSE'
-  | 'SERVER_MISCONFIGURED';
+  | 'SERVER_MISCONFIGURED'
+  | 'INTERNAL_ERROR';
 
 const STATUS: Record<ErrorCode, number> = {
   FORBIDDEN_ORIGIN: 403,
@@ -19,6 +20,7 @@ const STATUS: Record<ErrorCode, number> = {
   AI_UNAVAILABLE: 503,
   INVALID_AI_RESPONSE: 502,
   SERVER_MISCONFIGURED: 500,
+  INTERNAL_ERROR: 500,
 };
 
 const MESSAGE: Record<ErrorCode, string> = {
@@ -31,9 +33,13 @@ const MESSAGE: Record<ErrorCode, string> = {
   AI_UNAVAILABLE: 'Usługa AI jest chwilowo niedostępna. Spróbuj ponownie za chwilę.',
   INVALID_AI_RESPONSE: 'Model AI zwrócił odpowiedź niezgodną ze schematem danych.',
   SERVER_MISCONFIGURED: 'Backend nie jest poprawnie skonfigurowany.',
+  INTERNAL_ERROR: 'Wystąpił nieoczekiwany błąd serwera.',
 };
 
-/** Błąd, który bezpiecznie pokazujemy użytkownikowi (bez szczegółów wewnętrznych). */
+/**
+ * Błąd, który bezpiecznie pokazujemy użytkownikowi. `details` może zawierać tylko
+ * nasze własne komunikaty (np. wynik walidacji Zod), nigdy tekstu od dostawcy AI.
+ */
 export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly status: number;

@@ -1,5 +1,10 @@
 import * as z from 'zod';
 import type { Env } from './env';
+import {
+  FALLBACK_MAX_TEXT_CHARS,
+  MAX_OUTPUT_TOKENS,
+  PROVIDER_TIMEOUT_MS,
+} from '../../src/lib/limits';
 import { LLM_JSON_SCHEMA, SYSTEM_PROMPT } from './prompt';
 
 export interface PageImage {
@@ -16,20 +21,47 @@ export interface Provider {
   /** Identyfikator modelu zapisywany w wyniku (pole meta.model). */
   model: string;
   supportsImages: boolean;
+  /** Ile znaków tekstu dokumentu przyjmuje model; null = bez dodatkowego limitu. */
+  maxTextChars: number | null;
   /** Zwraca surowy tekst odpowiedzi modelu (oczekujemy JSON). Rzuca błąd przy awarii transportu. */
   generate(input: ModelInput): Promise<string>;
 }
 
-const REQUEST_TIMEOUT_MS = 22_000;
-const MAX_OUTPUT_TOKENS = 4096;
-/** Zapasowy model ma mały darmowy budżet, więc dostaje krótszy tekst. */
-const FALLBACK_MAX_PROMPT_CHARS = 45_000;
+/**
+ * Awaria transportu u dostawcy. `rateLimited` = dostawca odpowiedział 429 (wyczerpany
+ * darmowy limit): ponawianie u tego samego dostawcy tylko spaliłoby kolejną próbę.
+ * Komunikat jest wewnętrzny — nie trafia do odpowiedzi API.
+ */
+export class ProviderError extends Error {
+  readonly rateLimited: boolean;
+
+  constructor(message: string, rateLimited = false) {
+    super(message);
+    this.rateLimited = rateLimited;
+  }
+}
+
+/** Promise.race z limitem czasu; timer jest zawsze sprzątany. */
+async function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ProviderError(`${label}: przekroczono czas odpowiedzi`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
 
 const geminiResponseSchema = z.object({
   candidates: z
     .array(
       z.object({
         content: z.object({ parts: z.array(z.object({ text: z.string().optional() })) }).optional(),
+        finishReason: z.string().optional(),
       }),
     )
     .min(1),
@@ -39,6 +71,7 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
   return {
     model,
     supportsImages: true,
+    maxTextChars: null,
     async generate({ prompt, images }) {
       const parts: Record<string, unknown>[] = [{ text: prompt }];
       for (const image of images) {
@@ -61,19 +94,22 @@ function createGeminiProvider(apiKey: string, model: string): Provider {
               responseJsonSchema: LLM_JSON_SCHEMA,
             },
           }),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         },
       );
       if (!response.ok) {
-        throw new Error(`Gemini HTTP ${response.status}`);
+        throw new ProviderError(`Gemini HTTP ${response.status}`, response.status === 429);
       }
 
       const parsed = geminiResponseSchema.safeParse(await response.json());
-      if (!parsed.success) throw new Error('Gemini: nieoczekiwany kształt odpowiedzi');
-      const text = (parsed.data.candidates[0]?.content?.parts ?? [])
-        .map((part) => part.text ?? '')
-        .join('');
-      if (text === '') throw new Error('Gemini: pusta odpowiedź');
+      if (!parsed.success) throw new ProviderError('Gemini: nieoczekiwany kształt odpowiedzi');
+      const [candidate] = parsed.data.candidates;
+      // Ucięta odpowiedź to nie „zły JSON" od modelu, tylko za mały limit — nie ma czego poprawiać.
+      if (candidate?.finishReason === 'MAX_TOKENS') {
+        throw new ProviderError('Gemini: odpowiedź ucięta na limicie tokenów');
+      }
+      const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? '').join('');
+      if (text === '') throw new ProviderError('Gemini: pusta odpowiedź');
       return text;
     },
   };
@@ -87,18 +123,25 @@ function createWorkersAiProvider(ai: NonNullable<Env['AI']>, model: string): Pro
   return {
     model,
     supportsImages: false,
+    maxTextChars: FALLBACK_MAX_TEXT_CHARS,
     async generate({ prompt }) {
-      const raw = await ai.run(model, {
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: prompt.slice(0, FALLBACK_MAX_PROMPT_CHARS) },
-        ],
-        max_tokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.1,
-        response_format: { type: 'json_schema', json_schema: LLM_JSON_SCHEMA },
-      });
+      // Tekst dokumentu jest już przycięty w buildUserPrompt (przed opakowaniem w znaczniki),
+      // więc tu prompt przekazujemy w całości.
+      const raw = await withTimeout(
+        ai.run(model, {
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: prompt },
+          ],
+          max_tokens: MAX_OUTPUT_TOKENS,
+          temperature: 0.1,
+          response_format: { type: 'json_schema', json_schema: LLM_JSON_SCHEMA },
+        }),
+        PROVIDER_TIMEOUT_MS,
+        'Workers AI',
+      );
       const parsed = workersAiResponseSchema.safeParse(raw);
-      if (!parsed.success) throw new Error('Workers AI: nieoczekiwany kształt odpowiedzi');
+      if (!parsed.success) throw new ProviderError('Workers AI: nieoczekiwany kształt odpowiedzi');
       const { response } = parsed.data;
       return typeof response === 'string' ? response : JSON.stringify(response);
     },

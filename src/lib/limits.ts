@@ -26,3 +26,18 @@ export const SCAN_TEXT_THRESHOLD = 20;
 
 /** F-09: ile ostatnich analiz przechowujemy w przeglądarce. */
 export const HISTORY_LIMIT = 10;
+
+/**
+ * Ile Worker czeka na jedno wywołanie modelu. Dwa wywołania (próba + ponowienie)
+ * mieszczą się w ~26 s — poniżej 30 s z „Definition of Done".
+ */
+export const PROVIDER_TIMEOUT_MS = 13_000;
+
+/** Ile przeglądarka czeka na jedną odpowiedź backendu (dwa wywołania modelu + zapas). */
+export const CLIENT_TIMEOUT_MS = 32_000;
+
+/** Zapasowy model ma mniejsze okno kontekstu: tyle znaków tekstu dokumentu dostaje. */
+export const FALLBACK_MAX_TEXT_CHARS = 30_000;
+
+/** Limit długości odpowiedzi modelu (tokeny). */
+export const MAX_OUTPUT_TOKENS = 8192;

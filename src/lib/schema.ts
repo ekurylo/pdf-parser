@@ -13,16 +13,34 @@ const text = z.string().trim().min(1);
 /** Data kalendarzowa ISO 8601 (RRRR-MM-DD); Zod odrzuca też np. 2026-13-01. */
 const isoDate = z.iso.date();
 
-/** Kod waluty ISO 4217: trzy wielkie litery. */
-const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'Oczekiwano kodu waluty ISO 4217');
+/**
+ * Kody walut ISO 4217 znane środowisku (przeglądarka, Node, Workers). Gdy API jest
+ * niedostępne, zostaje sam format trzech wielkich liter.
+ */
+const KNOWN_CURRENCIES: ReadonlySet<string> | null =
+  typeof Intl.supportedValuesOf === 'function' ? new Set(Intl.supportedValuesOf('currency')) : null;
 
-const amountSchema = z.looseObject({
+/** Kod waluty ISO 4217: trzy wielkie litery, istniejący kod. */
+const currencyCode = z
+  .string()
+  .regex(/^[A-Z]{3}$/, 'Oczekiwano kodu waluty ISO 4217')
+  .refine(
+    (code) => KNOWN_CURRENCIES === null || KNOWN_CURRENCIES.has(code),
+    'Nieznany kod waluty ISO 4217',
+  );
+
+/*
+ * Wszystkie obiekty to z.object: pola spoza schematu (np. dopisane przez model) są
+ * usuwane przy walidacji, więc do widoku i do pliku .json trafia tylko to, co opisuje
+ * schemat. Brief pozwala dodawać pola — robimy to jawnie (meta), nie przypadkiem.
+ */
+const amountSchema = z.object({
   value: z.number(),
   currency: currencyCode,
   context: text,
 });
 
-const dateEntrySchema = z.looseObject({
+const dateEntrySchema = z.object({
   date: isoDate,
   context: text,
 });
@@ -31,8 +49,8 @@ const dateEntrySchema = z.looseObject({
  * Część wyniku, którą wypełnia model AI. Nazwy pliku i liczby stron model nie zna
  * i nie może ich zgadywać — dopisuje je kod (patrz `buildResult`).
  */
-export const aiOutputSchema = z.looseObject({
-  document: z.looseObject({
+export const aiOutputSchema = z.object({
+  document: z.object({
     language: z.string().regex(/^[a-z]{2}$/, 'Oczekiwano kodu języka ISO 639-1'),
     type: z.enum(DOCUMENT_TYPES),
     title: text.nullable(),
@@ -40,7 +58,7 @@ export const aiOutputSchema = z.looseObject({
   }),
   summary: text,
   keyPoints: z.array(text).min(3).max(7),
-  entities: z.looseObject({
+  entities: z.object({
     organizations: z.array(text),
     people: z.array(text),
   }),
@@ -49,8 +67,16 @@ export const aiOutputSchema = z.looseObject({
   keywords: z.array(text),
 });
 
+/**
+ * To, co zwraca model: wynik plus flaga podejrzenia prompt injection. Flaga trafia
+ * do meta.warnings i nie zostaje w wyniku jako osobne pole.
+ */
+export const modelOutputSchema = aiOutputSchema.extend({
+  promptInjectionSuspected: z.boolean().optional(),
+});
+
 /** Dodatkowe pole (brief pozwala dodawać pola): informacje o przebiegu analizy. */
-export const metaSchema = z.looseObject({
+export const metaSchema = z.object({
   analyzedAt: z.iso.datetime(),
   model: text,
   ocrPages: z.array(z.number().int().positive()),
@@ -68,6 +94,7 @@ export const analysisResultSchema = aiOutputSchema.extend({
 });
 
 export type AiOutput = z.infer<typeof aiOutputSchema>;
+export type ModelOutput = z.infer<typeof modelOutputSchema>;
 export type AnalysisMeta = z.infer<typeof metaSchema>;
 export type AnalysisResult = z.infer<typeof analysisResultSchema>;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -84,6 +111,10 @@ function toOutcome<T>(result: z.ZodSafeParseResult<T>): ParseOutcome<T> {
 
 export function parseAiOutput(value: unknown): ParseOutcome<AiOutput> {
   return toOutcome(aiOutputSchema.safeParse(value));
+}
+
+export function parseModelOutput(value: unknown): ParseOutcome<ModelOutput> {
+  return toOutcome(modelOutputSchema.safeParse(value));
 }
 
 export function parseAnalysisResult(value: unknown): ParseOutcome<AnalysisResult> {

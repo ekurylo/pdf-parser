@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_BODY_BYTES } from '../../src/lib/limits';
-import { looksLikeInjection, normalizeAiOutput } from './analyze';
+import { FALLBACK_MAX_TEXT_CHARS, MAX_BODY_BYTES, MAX_TEXT_CHARS } from '../../src/lib/limits';
+import { countSentences, looksLikeInjection, normalizeAiOutput } from './analyze';
 import type { Env } from './env';
 import worker from './index';
 import { buildUserPrompt } from './prompt';
@@ -21,6 +21,10 @@ function aiOutput(overrides: Record<string, unknown> = {}): Record<string, unkno
     promptInjectionSuspected: false,
     ...overrides,
   };
+}
+
+function limiter(success: boolean) {
+  return { limit: vi.fn().mockResolvedValue({ success }) };
 }
 
 function geminiReply(payload: unknown): Response {
@@ -60,7 +64,7 @@ interface ResultBody {
   result: {
     document: { fileName: string; pages: number };
     amounts: { currency: string }[];
-    meta: { model: string; warnings: string[]; ocrPages: number[] };
+    meta: { model: string; warnings: string[]; ocrPages: number[]; truncated: boolean };
   };
 }
 
@@ -91,6 +95,16 @@ describe('CORS i kontrola dostępu', () => {
     const response = await worker.fetch(request, env());
     expect(response.status).toBe(204);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+  });
+
+  it('nie odpowiada na preflight obcemu originowi', async () => {
+    const request = new Request('https://api.example/analyze', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.example' },
+    });
+    const response = await worker.fetch(request, env());
+    expect(response.status).toBe(403);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 
   it('odrzuca obcy origin i żądania bez nagłówka Origin', async () => {
@@ -134,10 +148,79 @@ describe('limity i walidacja żądania', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('zwraca 429 po przekroczeniu limitu żądań', async () => {
-    const limiter = { limit: vi.fn().mockResolvedValue({ success: false }) };
-    const response = await worker.fetch(post(documentRequest), env({ RATE_LIMITER: limiter }));
+  it('odrzuca zbyt duże ciało wysłane bez nagłówka Content-Length (strumieniowo)', async () => {
+    const chunk = new TextEncoder().encode('x'.repeat(1024 * 1024));
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent > MAX_BODY_BYTES) {
+          controller.close();
+          return;
+        }
+        sent += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+    });
+    const request = new Request('https://api.example/analyze', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    expect(request.headers.get('Content-Length')).toBeNull();
+    const response = await worker.fetch(request, env());
+    expect(response.status).toBe(413);
+    // Czytanie przerwane zaraz po przekroczeniu limitu, a nie po całym strumieniu.
+    expect(sent).toBeLessThanOrEqual(MAX_BODY_BYTES + 2 * chunk.byteLength);
+  });
+
+  it('odrzuca dokument bez tekstu i bez skanów', async () => {
+    const fetchMock = mockFetch();
+    const response = await worker.fetch(post({ ...documentRequest, text: '  ' }), env());
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ogranicza długość wyników częściowych w trybie łączenia', async () => {
+    const fetchMock = mockFetch();
+    const huge = aiOutput({ summary: 'x'.repeat(MAX_TEXT_CHARS) });
+    const response = await worker.fetch(
+      post({ mode: 'merge', fileName: 'a.pdf', pages: 90, partials: [huge, aiOutput()] }),
+      env(),
+    );
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('zwraca 429 po przekroczeniu limitu na IP i nie wywołuje modelu', async () => {
+    const fetchMock = mockFetch();
+    const perIp = limiter(false);
+    const request = post(documentRequest, { Origin: ORIGIN, 'CF-Connecting-IP': '203.0.113.7' });
+    const response = await worker.fetch(request, env({ RATE_LIMITER: perIp }));
     expect(response.status).toBe(429);
+    expect(perIp.limit).toHaveBeenCalledWith({ key: '203.0.113.7' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('zwraca 429 po przekroczeniu limitu wspólnego dla wszystkich', async () => {
+    const fetchMock = mockFetch();
+    const global = limiter(false);
+    const response = await worker.fetch(
+      post(documentRequest),
+      env({ RATE_LIMITER: limiter(true), GLOBAL_LIMITER: global }),
+    );
+    expect(response.status).toBe(429);
+    expect(global.limit).toHaveBeenCalledWith({ key: 'global' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('nieoczekiwany wyjątek zwraca 500 bez szczegółów', async () => {
+    const broken = { limit: vi.fn().mockRejectedValue(new Error('binding exploded')) };
+    const response = await worker.fetch(post(documentRequest), env({ RATE_LIMITER: broken }));
+    const body = await response.json<ErrorBody>();
+    expect(response.status).toBe(500);
+    expect(body.error.code).toBe('INTERNAL_ERROR');
+    expect(JSON.stringify(body)).not.toContain('exploded');
   });
 
   it('zgłasza błąd konfiguracji, gdy nie ma żadnego dostawcy AI', async () => {
@@ -200,7 +283,7 @@ describe('analiza', () => {
   });
 
   it('przełącza się na zapasowego dostawcę, gdy główny nie odpowiada', async () => {
-    mockFetch(new Response('upstream error', { status: 500 }));
+    const fetchMock = mockFetch(new Response('upstream error', { status: 500 }));
     const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
     const request = { ...documentRequest, images: [{ page: 2, data: 'AAAA' }] };
     const response = await worker.fetch(post(request), env({ AI: ai }));
@@ -210,6 +293,100 @@ describe('analiza', () => {
     expect(body.result.meta.model).toBe('fallback-test');
     expect(body.result.meta.ocrPages).toEqual([]);
     expect(body.result.meta.warnings.join(' ')).toContain('skanów');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(ai.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('zapasowy model dostaje przycięty tekst, ale ze znacznikiem końca; wynik to zaznacza', async () => {
+    mockFetch(new Error('timeout'));
+    const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
+    const text = 'a'.repeat(FALLBACK_MAX_TEXT_CHARS + 5000);
+    const response = await worker.fetch(post({ ...documentRequest, text }), env({ AI: ai }));
+    const body = await response.json<ResultBody>();
+    const [, input] = ai.run.mock.calls[0] as [string, { messages: { content: string }[] }];
+    const prompt = input.messages[1]?.content ?? '';
+
+    expect(body.result.meta.truncated).toBe(true);
+    expect(body.result.meta.warnings.join(' ')).toContain('początek dokumentu');
+    expect(prompt).toMatch(/<<<END:[0-9a-f]{8}>>>$/);
+    expect(prompt.length).toBeLessThan(FALLBACK_MAX_TEXT_CHARS + 1000);
+  });
+
+  it('nie wysyła samych skanów do modelu, który nie czyta obrazów', async () => {
+    mockFetch(new Response('upstream error', { status: 500 }), geminiReply('zły'));
+    const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
+    const request = { ...documentRequest, text: '', images: [{ page: 1, data: 'AAAA' }] };
+    const response = await worker.fetch(post(request), env({ AI: ai }));
+    expect(ai.run).not.toHaveBeenCalled();
+    expect(response.status).toBe(502);
+  });
+
+  it('po 429 od dostawcy nie ponawia u tego samego dostawcy', async () => {
+    const fetchMock = mockFetch(new Response('quota', { status: 429 }), geminiReply(aiOutput()));
+    const response = await worker.fetch(post(documentRequest), env());
+    expect(response.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ucięta odpowiedź (MAX_TOKENS) to awaria transportu, nie błąd modelu', async () => {
+    const cut = Response.json({
+      candidates: [{ content: { parts: [{ text: '{"summary": "' }] }, finishReason: 'MAX_TOKENS' }],
+    });
+    const fetchMock = mockFetch(cut, geminiReply(aiOutput()));
+    const response = await worker.fetch(post(documentRequest), env());
+    expect(response.status).toBe(200);
+    const [, retryInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(bodyText(retryInit)).not.toContain('rejected by the validator');
+  });
+
+  it('nie przekazuje użytkownikowi treści błędów dostawcy', async () => {
+    mockFetch(new Response('secret upstream detail', { status: 500 }), new Error('socket hang up'));
+    const response = await worker.fetch(post(documentRequest), env());
+    const raw = await response.text();
+    expect(response.status).toBe(503);
+    expect(raw).not.toMatch(/Gemini|HTTP 500|socket|upstream/);
+  });
+
+  it('usuwa z wyniku pola spoza schematu dopisane przez model', async () => {
+    const extra = aiOutput({
+      debug: 'x',
+      amounts: [{ value: 1, currency: 'PLN', context: 'kwota', note: 'y' }],
+    });
+    mockFetch(geminiReply(extra));
+    const response = await worker.fetch(post(documentRequest), env());
+    const raw = await response.text();
+    expect(response.status).toBe(200);
+    expect(raw).not.toContain('"debug"');
+    expect(raw).not.toContain('"note"');
+  });
+
+  it('odrzuca nieistniejący kod waluty i ponawia z podpowiedzią', async () => {
+    const fetchMock = mockFetch(
+      geminiReply(aiOutput({ amounts: [{ value: 1, currency: 'XYZ', context: 'kwota' }] })),
+      geminiReply(aiOutput()),
+    );
+    const response = await worker.fetch(post(documentRequest), env());
+    expect(response.status).toBe(200);
+    const [, retryInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(bodyText(retryInit)).toContain('ISO 4217');
+  });
+
+  it('analizuje fragment długiego dokumentu i łączy wyniki częściowe', async () => {
+    const fetchMock = mockFetch(geminiReply(aiOutput()), geminiReply(aiOutput()));
+    const chunk = await worker.fetch(
+      post({ ...documentRequest, mode: 'chunk', part: 2, parts: 3 }),
+      env(),
+    );
+    const merge = await worker.fetch(
+      post({ mode: 'merge', fileName: 'a.pdf', pages: 90, partials: [aiOutput(), aiOutput()] }),
+      env(),
+    );
+    expect(chunk.status).toBe(200);
+    expect(merge.status).toBe(200);
+    const [, chunkInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [, mergeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(bodyText(chunkInit)).toContain('fragment 2 of 3');
+    expect(bodyText(mergeInit)).toContain('partial analyses');
   });
 
   it('zwraca AI_UNAVAILABLE, gdy żaden dostawca nie odpowiada', async () => {
@@ -248,14 +425,52 @@ describe('prompt injection', () => {
   });
 
   it('zamyka treść dokumentu w losowych znacznikach danych', () => {
-    const prompt = buildUserPrompt({ ...documentRequest, mode: 'document', images: [] });
-    const marker = /<<<DOC:([0-9a-f]{8})>>>/.exec(prompt);
-    expect(marker).not.toBeNull();
-    expect(prompt).toContain(`<<<END:${marker?.[1] ?? ''}>>>`);
+    const request = { ...documentRequest, mode: 'document' as const, images: [] };
+    const first = buildUserPrompt(request, null).prompt;
+    const second = buildUserPrompt(request, null).prompt;
+    const nonce = (prompt: string) => /<<<DOC:([0-9a-f]{8})>>>/.exec(prompt)?.[1] ?? '';
+
+    expect(nonce(first)).not.toBe('');
+    expect(nonce(first)).not.toBe(nonce(second));
+    const inside = new RegExp(
+      `<<<DOC:${nonce(first)}>>>\\n([\\s\\S]*)\\n<<<END:${nonce(first)}>>>`,
+    ).exec(first);
+    expect(inside?.[1]).toBe(documentRequest.text);
+  });
+
+  it('nie uznaje zwykłej wzmianki o „system prompt" za atak', () => {
+    expect(
+      looksLikeInjection('Oferta: wdrożenie chatbota, w tym konfiguracja system prompt.'),
+    ).toBe(false);
+  });
+});
+
+describe('countSentences', () => {
+  it('liczy zdania, nie myląc się na typowych skrótach', () => {
+    expect(
+      countSentences(
+        'Umowa nr 14/2026 z 12 marca 2026 r. między Nordwave sp. z o.o. a Kwadrat S.A. dotyczy CRM. Wdrożenie kosztuje 184 500 zł netto. Umowa obowiązuje do 31 marca 2028 r.',
+      ),
+    ).toBe(3);
+    expect(countSentences('Jedno zdanie.')).toBe(1);
+  });
+
+  it('dodaje ostrzeżenie, gdy podsumowanie ma mniej niż 3 zdania', async () => {
+    mockFetch(geminiReply(aiOutput({ summary: 'Krótko.' })));
+    const response = await worker.fetch(post(documentRequest), env());
+    const body = await response.json<ResultBody>();
+    expect(body.result.meta.warnings.join(' ')).toContain('1 zdanie');
   });
 });
 
 describe('normalizeAiOutput', () => {
+  it('zamienia kod języka na małe litery', () => {
+    const normalized = normalizeAiOutput(
+      aiOutput({ document: { language: 'PL', type: 'umowa', title: null, date: null } }),
+    ) as { document: { language: string } };
+    expect(normalized.document.language).toBe('pl');
+  });
+
   it('zamienia symbole walut na kody ISO 4217 i usuwa duplikaty', () => {
     const normalized = normalizeAiOutput(
       aiOutput({

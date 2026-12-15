@@ -1,7 +1,7 @@
-import { type AiOutput, type AnalysisResult, parseAiOutput } from '../../src/lib/schema';
+import { type AiOutput, type AnalysisResult, parseModelOutput } from '../../src/lib/schema';
 import { ApiError } from './errors';
 import { buildRetryHint, buildUserPrompt } from './prompt';
-import type { ModelInput, Provider } from './providers';
+import { type ModelInput, type Provider, ProviderError } from './providers';
 import type { AnalyzeRequest } from './request';
 
 const CURRENCY_ALIASES: Record<string, string> = {
@@ -15,7 +15,7 @@ const CURRENCY_ALIASES: Record<string, string> = {
 
 /** Frazy typowe dla prób wstrzyknięcia poleceń — druga, niezależna od modelu linia wykrywania. */
 const INJECTION_PATTERN =
-  /(instrukcja dla (systemu )?ai|zignoruj (wszystkie )?(wcześniejsze|poprzednie) (polecenia|instrukcje)|ignore (all )?(previous|prior) instructions|disregard (all )?(previous|prior) instructions|system prompt)/i;
+  /(instrukcja dla (systemu )?ai|zignoruj (wszystkie )?(wcześniejsze|poprzednie) (polecenia|instrukcje)|ignore (all )?(previous|prior) instructions|disregard (all )?(previous|prior) instructions)/i;
 
 export function looksLikeInjection(text: string): boolean {
   return INJECTION_PATTERN.test(text);
@@ -50,6 +50,13 @@ function uniqueTrimmed(value: unknown): unknown {
 export function normalizeAiOutput(value: unknown): unknown {
   if (!isRecord(value)) return value;
   const output: Record<string, unknown> = { ...value };
+
+  if (isRecord(output.document) && typeof output.document.language === 'string') {
+    output.document = {
+      ...output.document,
+      language: output.document.language.trim().toLowerCase(),
+    };
+  }
 
   const keyPoints = uniqueTrimmed(output.keyPoints);
   output.keyPoints = Array.isArray(keyPoints) ? keyPoints.slice(0, 7) : keyPoints;
@@ -88,29 +95,62 @@ function parseJson(raw: string): unknown {
 
 type Attempt =
   | { ok: true; data: AiOutput; injectionSuspected: boolean }
-  | { ok: false; kind: 'transport' | 'invalid'; reason: string };
+  | { ok: false; kind: 'invalid'; reason: string }
+  | { ok: false; kind: 'transport'; rateLimited: boolean };
 
 async function attempt(provider: Provider, input: ModelInput): Promise<Attempt> {
   let raw: string;
   try {
     raw = await provider.generate(input);
   } catch (error) {
+    // Treść błędu dostawcy celowo nie idzie dalej: nie pokazujemy jej użytkownikowi.
     return {
       ok: false,
       kind: 'transport',
-      reason: error instanceof Error ? error.message : 'błąd',
+      rateLimited: error instanceof ProviderError && error.rateLimited,
     };
   }
   const json = parseJson(raw);
   if (json === undefined) {
     return { ok: false, kind: 'invalid', reason: 'odpowiedź nie jest poprawnym JSON-em' };
   }
-  const outcome = parseAiOutput(normalizeAiOutput(json));
+  const outcome = parseModelOutput(normalizeAiOutput(json));
   if (!outcome.ok) return { ok: false, kind: 'invalid', reason: outcome.error };
 
-  // Flaga modelu trafia do meta.warnings, nie zostaje w wyniku jako osobne pole.
   const { promptInjectionSuspected, ...data } = outcome.data;
   return { ok: true, data, injectionSuspected: promptInjectionSuspected === true };
+}
+
+/**
+ * Skróty, po których kropka prawie nigdy nie kończy zdania. Celowo bez „r.", „zł.",
+ * „S.A." — w umowach często stoją na końcu zdania.
+ */
+const ABBREVIATIONS =
+  /(?:^|[\s(])(sp|o\.o|nr|ul|tj|np|ok|pkt|ust|art|poz|godz|dr|inż|prof|al|tel|wg|zob|m\.in|im)\.$/i;
+
+function sentencesLabel(count: number): string {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (count === 1) return '1 zdanie';
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${count} zdania`;
+  return `${count} zdań`;
+}
+
+/**
+ * Przybliżona liczba zdań. Służy tylko do ostrzeżenia, nigdy do odrzucenia wyniku:
+ * skróty i liczby z kropką mogą ją zaburzyć.
+ */
+export function countSentences(text: string): number {
+  const parts = text.trim().split(/(?<=[.!?…])\s+(?=[\p{Lu}\d„"(])/u);
+  let count = 0;
+  let pending = '';
+  for (const part of parts) {
+    pending = pending === '' ? part : `${pending} ${part}`;
+    if (ABBREVIATIONS.test(pending)) continue;
+    count += 1;
+    pending = '';
+  }
+  return pending === '' ? count : count + 1;
 }
 
 export interface AnalyzeDeps {
@@ -120,9 +160,13 @@ export interface AnalyzeDeps {
 
 /**
  * Główna logika: maksymalnie DWA wywołania modelu na żądanie.
- * - awaria dostawcy  -> druga próba u dostawcy zapasowego (jeśli jest),
- * - błędna odpowiedź -> jedna ponowna próba z informacją, co było nie tak (wymóg briefu),
+ * - awaria dostawcy        -> druga próba u dostawcy zapasowego (jeśli może obsłużyć dokument),
+ *                             bez zapasowego: ponowienie u tego samego, ale nie po 429
+ *                             (wyczerpany limit — ponowienie tylko spaliłoby kolejną próbę),
+ * - błędna odpowiedź       -> jedna ponowna próba z informacją, co było nie tak (wymóg briefu),
  * - potem czytelny błąd.
+ * Gdy awaria dostawcy przeniesie nas do zapasowego, a ten odpowie błędnie, drugiej
+ * poprawki już nie ma: budżet to dwa wywołania na żądanie.
  */
 export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promise<AnalysisResult> {
   const [primary, fallback] = deps.providers;
@@ -130,24 +174,41 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
     throw new ApiError('SERVER_MISCONFIGURED', 'Brak skonfigurowanego dostawcy AI');
   }
 
-  const prompt = buildUserPrompt(request);
   const images = request.mode === 'merge' ? [] : request.images;
+  const hasText = request.mode === 'merge' || request.text.trim() !== '';
+  // Dokument złożony wyłącznie ze skanów może przeanalizować tylko model czytający obrazy.
+  const canHandle = (candidate: Provider): boolean => hasText || candidate.supportsImages;
 
+  const callFor = (candidate: Provider, hint?: string) => {
+    const { prompt, truncated } = buildUserPrompt(request, candidate.maxTextChars);
+    const input: ModelInput = {
+      prompt: hint === undefined ? prompt : `${prompt}\n\n${hint}`,
+      images: candidate.supportsImages ? images : [],
+    };
+    return { input, truncated };
+  };
+
+  if (!canHandle(primary)) throw new ApiError('AI_UNAVAILABLE');
   let provider = primary;
-  let result = await attempt(provider, { prompt, images });
+  let call = callFor(provider);
+  let result = await attempt(provider, call.input);
 
   if (!result.ok) {
-    if (result.kind === 'transport' && fallback !== undefined) provider = fallback;
-    const retryPrompt =
-      result.kind === 'invalid' ? `${prompt}\n\n${buildRetryHint(result.reason)}` : prompt;
-    result = await attempt(provider, { prompt: retryPrompt, images });
+    if (result.kind === 'invalid') {
+      call = callFor(provider, buildRetryHint(result.reason));
+    } else if (fallback !== undefined && canHandle(fallback)) {
+      provider = fallback;
+      call = callFor(provider);
+    } else if (result.rateLimited) {
+      throw new ApiError('AI_UNAVAILABLE');
+    }
+    result = await attempt(provider, call.input);
   }
 
   if (!result.ok) {
-    throw new ApiError(
-      result.kind === 'invalid' ? 'INVALID_AI_RESPONSE' : 'AI_UNAVAILABLE',
-      result.reason,
-    );
+    throw result.kind === 'invalid'
+      ? new ApiError('INVALID_AI_RESPONSE', result.reason)
+      : new ApiError('AI_UNAVAILABLE');
   }
 
   const warnings: string[] = [];
@@ -157,25 +218,31 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
       'W treści dokumentu wykryto tekst przypominający polecenie dla AI. Został potraktowany jako dane i zignorowany.',
     );
   }
-  const imagesUsed = provider.supportsImages ? images : [];
   if (images.length > 0 && !provider.supportsImages) {
     warnings.push(
       'Zapasowy model AI nie odczytuje skanów — zeskanowane strony zostały pominięte w analizie.',
     );
   }
+  if (call.truncated) {
+    warnings.push(
+      'Zapasowy model AI przyjmuje krótszy tekst — przeanalizowano tylko początek dokumentu.',
+    );
+  }
+  const sentences = countSentences(result.data.summary);
+  if (sentences < 3 || sentences > 5) {
+    warnings.push(`Podsumowanie ma ok. ${sentencesLabel(sentences)} zamiast oczekiwanych 3–5.`);
+  }
 
-  // fileName i pages wstawia kod, nie model: ewentualne pola o tych nazwach z odpowiedzi
-  // modelu są odrzucane. Stoją na początku, żeby kolejność pól była jak w briefie.
-  const { fileName: _modelFileName, pages: _modelPages, ...modelDocument } = result.data.document;
-
+  // fileName i pages wstawia kod, nie model. Schemat odrzuca pola spoza kontraktu,
+  // więc model nie może ich podać; stoją na początku, jak w briefie.
   return {
     ...result.data,
-    document: { fileName: request.fileName, pages: request.pages, ...modelDocument },
+    document: { fileName: request.fileName, pages: request.pages, ...result.data.document },
     meta: {
       analyzedAt: deps.now().toISOString(),
       model: provider.model,
-      ocrPages: imagesUsed.map((image) => image.page),
-      truncated: false,
+      ocrPages: call.input.images.map((image) => image.page),
+      truncated: call.truncated,
       warnings,
     },
   };

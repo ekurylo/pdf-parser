@@ -42,17 +42,56 @@ function errorResponse(error: ApiError, headers: Record<string, string>): Respon
   );
 }
 
-/** Czyta ciało żądania z twardym limitem rozmiaru (nagłówek Content-Length można sfałszować). */
+/**
+ * Czyta ciało żądania strumieniowo i przerywa po przekroczeniu limitu. Nie ufamy
+ * nagłówkowi Content-Length: przy wysyłce „chunked" go nie ma, a można go też sfałszować.
+ */
 async function readJsonBody(request: Request): Promise<unknown> {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (declared > MAX_BODY_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE');
+  if (request.body === null) throw new ApiError('INVALID_REQUEST', 'Brak ciała żądania');
 
-  const buffer = await request.arrayBuffer();
-  if (buffer.byteLength > MAX_BODY_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE');
+  // Typy Workers opisują strumień jako ReadableStream<any>; ciało żądania to zawsze bajty.
+  const reader = (request.body as ReadableStream<Uint8Array>).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new ApiError('PAYLOAD_TOO_LARGE');
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   try {
-    return JSON.parse(new TextDecoder().decode(buffer)) as unknown;
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   } catch {
     throw new ApiError('INVALID_REQUEST', 'Ciało żądania nie jest poprawnym JSON-em');
+  }
+}
+
+/**
+ * Dwa limity: na adres IP i wspólny dla wszystkich. Nagłówek Origin chroni tylko przed
+ * innymi stronami w przeglądarce — skrypt może go podrobić, więc kwotę AI chronią limity.
+ */
+async function enforceRateLimits(request: Request, env: Env): Promise<void> {
+  if (env.RATE_LIMITER !== undefined) {
+    const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+    if (!(await env.RATE_LIMITER.limit({ key })).success) throw new ApiError('RATE_LIMITED');
+  }
+  if (env.GLOBAL_LIMITER !== undefined) {
+    if (!(await env.GLOBAL_LIMITER.limit({ key: 'global' })).success) {
+      throw new ApiError('RATE_LIMITED');
+    }
   }
 }
 
@@ -64,11 +103,7 @@ async function handle(request: Request, env: Env, origin: string): Promise<Respo
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'POST') throw new ApiError('METHOD_NOT_ALLOWED');
 
-  if (env.RATE_LIMITER !== undefined) {
-    const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-    const { success } = await env.RATE_LIMITER.limit({ key });
-    if (!success) throw new ApiError('RATE_LIMITED');
-  }
+  await enforceRateLimits(request, env);
 
   const parsed = analyzeRequestSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) {
@@ -94,8 +129,7 @@ export default {
     try {
       return await handle(request, env, origin);
     } catch (error) {
-      const apiError =
-        error instanceof ApiError ? error : new ApiError('AI_UNAVAILABLE', 'Nieoczekiwany błąd');
+      const apiError = error instanceof ApiError ? error : new ApiError('INTERNAL_ERROR');
       return errorResponse(apiError, corsHeaders(origin));
     }
   },

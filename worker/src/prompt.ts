@@ -48,6 +48,9 @@ const dateEntry = {
 
 const stringList = { type: 'array', items: { type: 'string' } };
 
+/** Te same granice co w schemacie Zod — mniej odpowiedzi odrzuconych przy walidacji. */
+const keyPointList = { ...stringList, minItems: 3, maxItems: 7 };
+
 /** JSON Schema przekazywane modelowi (structured output). Zod i tak waliduje wynik. */
 export const LLM_JSON_SCHEMA = {
   type: 'object',
@@ -63,7 +66,7 @@ export const LLM_JSON_SCHEMA = {
       required: ['language', 'type', 'title', 'date'],
     },
     summary: { type: 'string' },
-    keyPoints: stringList,
+    keyPoints: keyPointList,
     entities: {
       type: 'object',
       properties: { organizations: stringList, people: stringList },
@@ -92,14 +95,27 @@ function wrapAsData(content: string): string {
   return `<<<DOC:${nonce}>>>\n${content}\n<<<END:${nonce}>>>`;
 }
 
-export function buildUserPrompt(request: AnalyzeRequest): string {
+export interface UserPrompt {
+  prompt: string;
+  /** true, gdy tekst dokumentu przycięto do limitu modelu. */
+  truncated: boolean;
+}
+
+/**
+ * Buduje treść zapytania. `maxTextChars` przycina tekst dokumentu PRZED opakowaniem
+ * w znaczniki danych, żeby znacznik końca nigdy nie został odcięty.
+ */
+export function buildUserPrompt(request: AnalyzeRequest, maxTextChars: number | null): UserPrompt {
   if (request.mode === 'merge') {
     const partials = JSON.stringify(request.partials);
-    return [
-      `The document was too long to analyze at once. Below are ${request.partials.length} partial analyses of its consecutive fragments (JSON, same structure as your output).`,
-      'Merge them into ONE analysis of the whole document: write a new 3-5 sentence summary, choose the 3-7 most important key points, merge and deduplicate entities, amounts, dates and keywords. Use only information from the partial analyses.',
-      wrapAsData(partials),
-    ].join('\n\n');
+    return {
+      prompt: [
+        `The document was too long to analyze at once. Below are ${request.partials.length} partial analyses of its consecutive fragments (JSON, same structure as your output).`,
+        'Merge them into ONE analysis of the whole document: write a new 3-5 sentence summary, choose the 3-7 most important key points, merge and deduplicate entities, amounts, dates and keywords. Use only information from the partial analyses.',
+        wrapAsData(partials),
+      ].join('\n\n'),
+      truncated: false,
+    };
   }
 
   const scope =
@@ -110,12 +126,16 @@ export function buildUserPrompt(request: AnalyzeRequest): string {
     request.images.length > 0
       ? `Pages ${request.images.map((image) => image.page).join(', ')} are scans without a text layer and are attached as images. Read them and treat their content as part of the document.`
       : '';
-  const body =
-    request.text.trim() === '' ? '(no text layer — see attached page images)' : request.text;
+  const truncated = maxTextChars !== null && request.text.length > maxTextChars;
+  const text = truncated ? request.text.slice(0, maxTextChars) : request.text;
+  const body = text.trim() === '' ? '(no text layer — see attached page images)' : text;
 
-  return [scope, scans, 'Analyze the document below.', wrapAsData(body)]
-    .filter((part) => part !== '')
-    .join('\n\n');
+  return {
+    prompt: [scope, scans, 'Analyze the document below.', wrapAsData(body)]
+      .filter((part) => part !== '')
+      .join('\n\n'),
+    truncated,
+  };
 }
 
 /** Dopisywane przy ponownej próbie, gdy pierwsza odpowiedź nie przeszła walidacji. */

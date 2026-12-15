@@ -28,12 +28,18 @@ const pageImageSchema = z.strictObject({
  * - merge:    połączenie wyników fragmentów w jeden wynik (F-08).
  */
 export const analyzeRequestSchema = z.discriminatedUnion('mode', [
-  z.strictObject({
-    mode: z.literal('document'),
-    ...base,
-    text: z.string().max(MAX_TEXT_CHARS),
-    images: z.array(pageImageSchema).max(MAX_SCAN_PAGES).default([]),
-  }),
+  z
+    .strictObject({
+      mode: z.literal('document'),
+      ...base,
+      text: z.string().max(MAX_TEXT_CHARS),
+      images: z.array(pageImageSchema).max(MAX_SCAN_PAGES).default([]),
+    })
+    // Pusty dokument (bez tekstu i bez skanów) zmuszałby model do zgadywania.
+    .refine((request) => request.text.trim() !== '' || request.images.length > 0, {
+      error: 'Dokument nie zawiera tekstu ani obrazów stron',
+      path: ['text'],
+    }),
   z.strictObject({
     mode: z.literal('chunk'),
     ...base,
@@ -45,7 +51,14 @@ export const analyzeRequestSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('merge'),
     ...base,
-    partials: z.array(aiOutputSchema).min(2).max(MAX_CHUNKS),
+    // Tryb łączenia też ma limit tekstu: wyniki częściowe trafiają do modelu jako dane.
+    partials: z
+      .array(aiOutputSchema)
+      .min(2)
+      .max(MAX_CHUNKS)
+      .refine((partials) => JSON.stringify(partials).length <= MAX_TEXT_CHARS, {
+        error: `Wyniki częściowe przekraczają ${MAX_TEXT_CHARS} znaków`,
+      }),
   }),
 ]);
 

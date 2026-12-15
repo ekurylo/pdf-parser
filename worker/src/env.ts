@@ -14,5 +14,8 @@ export interface Env {
   GEMINI_MODEL: string;
   FALLBACK_MODEL: string;
   AI?: AiBinding;
+  /** Limit na adres IP. */
   RATE_LIMITER?: RateLimiter;
+  /** Wspólny limit dla wszystkich klientów — chroni darmową kwotę dostawcy AI. */
+  GLOBAL_LIMITER?: RateLimiter;
 }
