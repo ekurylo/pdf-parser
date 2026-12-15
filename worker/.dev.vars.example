@@ -1,0 +1,3 @@
+# Skopiuj do worker/.dev.vars (plik jest w .gitignore). Nigdy nie commituj prawdziwego klucza.
+GEMINI_API_KEY=wklej-klucz-z-aistudio.google.com
+ALLOWED_ORIGINS=http://localhost:5173
