@@ -35,16 +35,16 @@ React SPA (GitHub Pages) ──POST /analyze──▶ Cloudflare Worker ──�
 
 ### Decisions
 
-| Decision                                                            | Why                                                                                                                                |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Text is extracted in the browser, not the server                    | The file never leaves the device; requests stay small; the backend stays a thin proxy                                              |
-| One Zod schema for both sides                                       | The contract cannot drift; validated in the Worker **and** before display                                                          |
-| `fileName` and `pages` are set by code                              | The model does not guess what it cannot see                                                                                        |
-| Invalid answer: 1 retry; Gemini 503: 2 quick retries, then fallback | The brief's "1 retry" rule; Gemini's free tier often returns 503 under load, and the fallback model is too slow for long documents |
-| Gemini Flash-Lite, Workers AI as fallback                           | Whole document in one request, reads scans, free tier; fallback needs no extra key                                                 |
-| Scans are read by the model, not tesseract.js                       | Better Polish OCR, no ~6 MB download in the browser                                                                                |
-| No router                                                           | One view, so no 404 problem on GitHub Pages                                                                                        |
-| Plain CSS, no framework                                             | Fewer dependencies; every line can be explained                                                                                    |
+| Decision                                                                                          | Why                                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Text is extracted in the browser, not the server                                                  | The file never leaves the device; requests stay small; the backend stays a thin proxy                                              |
+| One Zod schema for both sides                                                                     | The contract cannot drift; validated in the Worker **and** before display                                                          |
+| `fileName` and `pages` are set by code                                                            | The model does not guess what it cannot see                                                                                        |
+| Invalid answer: 1 retry; Gemini 503: 2 quick retries, then a backup Gemini model, then Workers AI | The brief's "1 retry" rule; Gemini's free tier often returns 503 under load, and the fallback model is too slow for long documents |
+| Gemini Flash-Lite, Workers AI as fallback                                                         | Whole document in one request, reads scans, free tier; fallback needs no extra key                                                 |
+| Scans are read by the model, not tesseract.js                                                     | Better Polish OCR, no ~6 MB download in the browser                                                                                |
+| No router                                                                                         | One view, so no 404 problem on GitHub Pages                                                                                        |
+| Plain CSS, no framework                                                                           | Fewer dependencies; every line can be explained                                                                                    |
 
 Details: [research](docs/01-research.md) · [specification](docs/02-spec.md) ·
 [plan](docs/03-plan.md) · [UI design](docs/04-design.md) ·
@@ -104,14 +104,15 @@ npm run dev
 
 ### Environment variables
 
-| Variable          | Where                               | Description                                 |
-| ----------------- | ----------------------------------- | ------------------------------------------- |
-| `VITE_API_URL`    | `.env` / GitHub repository variable | Worker URL (not a secret)                   |
-| `BASE_PATH`       | build (set by the workflow)         | GitHub Pages subfolder, e.g. `/pdf-parser/` |
-| `GEMINI_API_KEY`  | Worker secret / `worker/.dev.vars`  | Google AI Studio key — **backend only**     |
-| `ALLOWED_ORIGINS` | `worker/wrangler.jsonc`             | Allowed CORS origins, comma-separated       |
-| `GEMINI_MODEL`    | `worker/wrangler.jsonc`             | Primary model ID                            |
-| `FALLBACK_MODEL`  | `worker/wrangler.jsonc`             | Fallback model ID (Workers AI)              |
+| Variable              | Where                               | Description                                           |
+| --------------------- | ----------------------------------- | ----------------------------------------------------- |
+| `VITE_API_URL`        | `.env` / GitHub repository variable | Worker URL (not a secret)                             |
+| `BASE_PATH`           | build (set by the workflow)         | GitHub Pages subfolder, e.g. `/pdf-parser/`           |
+| `GEMINI_API_KEY`      | Worker secret / `worker/.dev.vars`  | Google AI Studio key — **backend only**               |
+| `ALLOWED_ORIGINS`     | `worker/wrangler.jsonc`             | Allowed CORS origins, comma-separated                 |
+| `GEMINI_MODEL`        | `worker/wrangler.jsonc`             | Primary model ID                                      |
+| `GEMINI_BACKUP_MODEL` | `worker/wrangler.jsonc`             | Optional second Gemini model used after repeated 503s |
+| `FALLBACK_MODEL`      | `worker/wrangler.jsonc`             | Fallback model ID (Workers AI)                        |
 
 ### Commands
 

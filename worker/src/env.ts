@@ -11,6 +11,7 @@ export interface Env {
   GEMINI_API_KEY?: string;
   ALLOWED_ORIGINS: string;
   GEMINI_MODEL: string;
+  GEMINI_BACKUP_MODEL?: string;
   FALLBACK_MODEL: string;
   AI?: AiBinding;
   LIMITER?: LimiterNamespace;

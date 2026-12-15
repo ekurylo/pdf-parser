@@ -337,6 +337,40 @@ describe('analiza', () => {
     expect(ai.run).toHaveBeenCalledTimes(1);
   });
 
+  it('po serii 503 przechodzi na zapasowy model Gemini, zanim użyje Workers AI', async () => {
+    const overloaded = () => new Response('overloaded', { status: 503 });
+    const fetchMock = mockFetch(overloaded(), overloaded(), overloaded(), geminiReply(aiOutput()));
+    const ai = { run: vi.fn() };
+    const request = { ...documentRequest, images: [{ page: 2, data: 'AAAA' }] };
+    const response = await worker.fetch(
+      post(request),
+      env({ AI: ai, GEMINI_BACKUP_MODEL: 'gemini-backup' }),
+    );
+    const body = await response.json<ResultBody>();
+    const [backupUrl, backupInit] = fetchMock.mock.calls[3] as [string, RequestInit];
+
+    expect(response.status).toBe(200);
+    expect(body.result.meta.model).toBe('gemini-backup');
+    expect(body.result.meta.ocrPages).toEqual([2]);
+    expect(backupUrl).toContain('gemini-backup');
+    expect(bodyText(backupInit)).toContain('"inline_data"');
+    expect(ai.run).not.toHaveBeenCalled();
+  });
+
+  it('podaje w szczegółach błędu kod przyczyny każdej nieudanej próby', async () => {
+    const overloaded = () => new Response('overloaded', { status: 503 });
+    mockFetch(overloaded(), overloaded(), overloaded(), new Response('quota', { status: 429 }));
+    const response = await worker.fetch(
+      post(documentRequest),
+      env({ GEMINI_BACKUP_MODEL: 'gemini-backup' }),
+    );
+    const body = await response.json<ErrorBody & { error: { details: string } }>();
+    expect(response.status).toBe(503);
+    expect(body.error.details).toBe(
+      'gemini-test:http_503 · gemini-test:http_503 · gemini-test:http_503 · gemini-backup:rate_limited',
+    );
+  });
+
   it('po przejściowym 503 ponawia Gemini i nie używa modelu zapasowego', async () => {
     const fetchMock = mockFetch(
       new Response('overloaded', { status: 503 }),
@@ -438,7 +472,7 @@ describe('analiza', () => {
     const raw = await response.text();
     expect(response.status).toBe(503);
     expect(raw).not.toMatch(/Gemini|HTTP 500|socket|upstream/);
-    expect(raw).toContain('primary:http_500 · primary:network');
+    expect(raw).toContain('gemini-test:http_500 · gemini-test:network');
   });
 
   it('usuwa z wyniku pola spoza schematu dopisane przez model', async () => {

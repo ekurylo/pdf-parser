@@ -147,6 +147,11 @@ export function createProviders(env: Env): Provider[] {
   const providers: Provider[] = [];
   if (env.GEMINI_API_KEY !== undefined && env.GEMINI_API_KEY !== '') {
     providers.push(createGeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL));
+    // Inny model Gemini ma osobną pulę mocy: pomaga, gdy główny odpowiada 503 (przeciążenie).
+    const backup = env.GEMINI_BACKUP_MODEL?.trim();
+    if (backup !== undefined && backup !== '' && backup !== env.GEMINI_MODEL) {
+      providers.push(createGeminiProvider(env.GEMINI_API_KEY, backup));
+    }
   }
   if (env.AI !== undefined) {
     providers.push(createWorkersAiProvider(env.AI, env.FALLBACK_MODEL));

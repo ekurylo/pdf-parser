@@ -163,7 +163,7 @@ export interface AnalyzeDeps {
 // Błędna odpowiedź -> 1 ponowienie z podpowiedzią (brief). Przejściowa awaria Gemini (503, sieć)
 // -> do 2 krótkich ponowień; 429 lub limit czasu -> od razu model zapasowy.
 export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promise<AnalysisResult> {
-  const [primary, fallback] = deps.providers;
+  const [primary, ...backups] = deps.providers;
   if (primary === undefined) {
     throw new ApiError('SERVER_MISCONFIGURED', 'Brak skonfigurowanego dostawcy AI');
   }
@@ -186,7 +186,7 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
 
   if (!canHandle(primary)) throw new ApiError('AI_UNAVAILABLE');
   const failures: string[] = [];
-  const roleOf = (candidate: Provider) => (candidate === primary ? 'primary' : 'fallback');
+  const fail = (candidate: Provider, code: string) => failures.push(`${candidate.model}:${code}`);
 
   let provider = primary;
   let call = callFor(provider);
@@ -194,29 +194,29 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
 
   for (const delay of PRIMARY_RETRY_DELAYS_MS) {
     if (result.ok || result.kind !== 'transport' || !isTransient(result.code)) break;
-    failures.push(`primary:${result.code}`);
+    fail(provider, result.code);
     await sleep(delay);
     result = await attempt(provider, call.input);
   }
 
-  if (!result.ok) {
-    if (result.kind === 'invalid') {
-      call = callFor(provider, buildRetryHint(result.reason));
-      result = await attempt(provider, call.input);
-    } else {
-      failures.push(`primary:${result.code}`);
-      if (fallback === undefined || !canHandle(fallback)) {
-        throw new ApiError('AI_UNAVAILABLE', failures.join(' · '));
-      }
-      provider = fallback;
-      call = callFor(provider);
-      result = await attempt(provider, call.input);
-    }
+  if (!result.ok && result.kind === 'invalid') {
+    call = callFor(provider, buildRetryHint(result.reason));
+    result = await attempt(provider, call.input);
+  }
+
+  // Awaria transportu: kolejni dostawcy z listy, po jednej próbie każdy.
+  for (const backup of backups) {
+    if (result.ok || result.kind !== 'transport') break;
+    if (!canHandle(backup)) continue;
+    fail(provider, result.code);
+    provider = backup;
+    call = callFor(provider);
+    result = await attempt(provider, call.input);
   }
 
   if (!result.ok) {
     if (result.kind === 'invalid') throw new ApiError('INVALID_AI_RESPONSE', result.reason);
-    failures.push(`${roleOf(provider)}:${result.code}`);
+    fail(provider, result.code);
     throw new ApiError('AI_UNAVAILABLE', failures.join(' · '));
   }
 
