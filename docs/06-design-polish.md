@@ -59,6 +59,32 @@ Niezweryfikowane (traktuję jako wskazówki, nie cytuję w README):
 | A11 | Brak `theme-color`; pasek przeglądarki na telefonie jest jasny                       | telefon   | 11     |
 | A12 | Na telefonie dwa przyciski pełnej szerokości nad treścią wypychają wynik pod zgięcie | wynik 360 | 8      |
 
+### 1.4 Wyrównania i odstępy — pomiar makiet
+
+Makiety zmierzyłem skryptem (Playwright): lewa krawędź każdego tekstu, każdy `padding`/`gap`
+i wysokość każdej kontrolki. Wynik pierwszej wersji ekranu wyniku i poprawki:
+
+| Pomiar                                                               | Poprawka                                                                |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Kolumna treści miała 5 lewych krawędzi (272, 281, 288, 292, 308 px)  | jedna krawędź: znaczniki listy i osi czasu wiszą w rynnie po lewej      |
+| Liczby w tabeli kwot zaczynały się 36 px od krawędzi kolumny         | kolejność kolumn: kontekst · kwota · waluta; liczby dosunięte do prawej |
+| Tekst ostrzeżenia 14 px w prawo od tytułu                            | linia ostrzeżenia wisi w marginesie, tekst na krawędzi strony           |
+| Etykieta sekcji ustawiana „na oko" (`padding-top` 4 i 7 px)          | wyrównanie do linii bazowej pierwszego wiersza treści                   |
+| Odstępy poza siatką: 5, 6, 7, 10 px (chipy, wiersze listy definicji) | wszystko na siatce 4 px; wyjątek: `padding` pomniejszony o 1 px ramki   |
+| Ładowanie: 4 lewe krawędzie (49, 57, 81, 89 px)                      | wiersz pliku ma ten sam odstęp co treść panelu: 2 krawędzie (57, 89 px) |
+| Tekst przycisku „Wyczyść historię" 8 px przed prawą krawędzią        | ujemny margines o szerokość `padding`                                   |
+
+Zasady, które z tego wynikają (obowiązują też w kodzie):
+
+1. W jednej kolumnie jest jedna lewa krawędź tekstu. Znaczniki, kropki i linie akcentu wiszą
+   poza nią.
+2. Pola z tłem wyrównuję krawędzią pola, tekst bez tła — krawędzią tekstu.
+3. Liczby do prawej, w tej samej kolumnie co ich nagłówek; tekst do lewej.
+4. Etykieta obok treści stoi na tej samej linii bazowej co pierwszy wiersz treści.
+5. Odstępy: 4, 8, 12, 16, 24, 32, 48 px. Element z ramką 1 px ma `padding` mniejszy o 1 px.
+6. Kontrolki mają dwie wysokości: 40 px (akcje) i 32 px (nagłówek, wiersz pliku); 44 px na telefonie.
+7. Odstęp wewnątrz grupy jest mniejszy niż między grupami (8 → 16 → 24 → 48 px).
+
 ## 2. Specyfikacja
 
 ### 2.1 Kierunek
@@ -107,7 +133,7 @@ krawędzi panelu. Panel pojawia się po 200 ms.
 - Sekcje oddzielone linią, nie kartami; nagłówek sekcji = etykieta mikro + liczba pozycji.
   - Podsumowanie: tekst 17/28, maks. 68 znaków w wierszu.
   - Kluczowe punkty: lista z kwadratowym znacznikiem.
-  - Kwoty: tabela, wartości do prawej, `tabular-nums`, waluta jako osobna kolumna mono.
+  - Kwoty: tabela kontekst · kwota · waluta, wartości do prawej, `tabular-nums`.
   - Daty: oś czasu posortowana rosnąco (tylko w widoku; JSON bez zmian).
   - Podmioty: dwie grupy, chipy 8 px. Słowa kluczowe: chipy mono z obramowaniem.
 - Ostrzeżenia (OCR, podejrzenie wstrzyknięcia poleceń): wiersz z ikoną nad zakładkami.
@@ -128,7 +154,7 @@ w przyklejonym pasku na dole (dwa przyciski obok siebie, 44 px).
       (złożenie tokenów = tekst wejściowy).
 - [ ] Brak poziomego przewijania przy 360 px; cele dotyku ≥ 44 px.
 - [ ] Każdy tekst ≥ 4,5:1 (skrypt kontrastu); fokus widoczny na każdej kontrolce.
-- [ ] W CSS tylko wartości z tokenów odstępów i promieni (sprawdzane `grep`).
+- [ ] Skrypt pomiarowy: jedna lewa krawędź tekstu w kolumnie, brak odstępów poza siatką 4 px.
 - [ ] Brak `transition: all`; `prefers-reduced-motion` wyłącza animacje.
 - [ ] Makiety w Claude Design i aplikacja pokazują to samo.
 
