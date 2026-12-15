@@ -46,7 +46,8 @@ React SPA (GitHub Pages) ──POST /analyze──▶ Cloudflare Worker ──�
 | Zwykły CSS zamiast frameworka                   | Mniej zależności, każdą linijkę da się wyjaśnić                                           |
 
 Szczegóły: [research](docs/01-research.md) · [specyfikacja](docs/02-spec.md) ·
-[plan](docs/03-plan.md) · [projekt UI](docs/04-design.md).
+[plan](docs/03-plan.md) · [projekt UI](docs/04-design.md) ·
+[dopracowanie UI](docs/06-design-polish.md) · [struktura](docs/07-structure.md).
 
 ## Zakres
 

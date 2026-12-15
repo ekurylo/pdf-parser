@@ -13,6 +13,7 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 | `worker/src/`     | Cloudflare Worker: CORS, limity, prompt, dostawcy AI                      |
 | `docs/`           | Pamięć projektu: research, specyfikacja, plan, projekt UI, wdrożenie      |
 | `docs/06-…`       | Zasady UI: siatka 4 px, jedna lewa krawędź, typografia — czytaj przed CSS |
+| `docs/07-…`       | Struktura projektu: co i dlaczego jest tak ułożone                        |
 | `AI_LOG.md`       | Dziennik pracy z AI — dopisuj wpis po każdej sesji                        |
 
 ## Polecenia
@@ -38,7 +39,9 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 5. Bez `any`, `console.log`, `dangerouslySetInnerHTML`. TypeScript strict, zero błędów.
 6. Komunikaty dla użytkownika po polsku; nowe błędy dodajesz w `src/lib/errors.ts`.
 7. Limity liczbowe tylko w `src/lib/limits.ts` (współdzielone z Workerem).
-8. Commity: Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `ci:`), małe i logiczne.
+8. Plik z `src/lib/` używany przez Workera dopisujesz w `tsconfig.worker.json` (`include`) i w
+   `paths` workflow `deploy-worker.yml`. Testy: jeden plik `*.test.ts` obok modułu.
+9. Commity: Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `ci:`), małe i logiczne.
 
 ## Typowe pułapki (już raz na nie trafiliśmy)
 

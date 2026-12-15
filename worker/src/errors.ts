@@ -1,14 +1,6 @@
-export type ErrorCode =
-  | 'FORBIDDEN_ORIGIN'
-  | 'NOT_FOUND'
-  | 'METHOD_NOT_ALLOWED'
-  | 'PAYLOAD_TOO_LARGE'
-  | 'INVALID_REQUEST'
-  | 'RATE_LIMITED'
-  | 'AI_UNAVAILABLE'
-  | 'INVALID_AI_RESPONSE'
-  | 'SERVER_MISCONFIGURED'
-  | 'INTERNAL_ERROR';
+import type { ApiErrorCode } from '../../src/lib/apiErrors';
+
+export type ErrorCode = ApiErrorCode;
 
 const STATUS: Record<ErrorCode, number> = {
   FORBIDDEN_ORIGIN: 403,

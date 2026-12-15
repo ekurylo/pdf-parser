@@ -84,7 +84,8 @@ const INFO: Record<AppErrorCode, ErrorInfo> = {
   },
   CONFIG: {
     title: 'Aplikacja nie jest skonfigurowana',
-    message: 'Brakuje adresu backendu (VITE_API_URL). Zobacz README.',
+    message:
+      'Brakuje adresu backendu (VITE_API_URL) albo backend nie akceptuje tej domeny. Zobacz README.',
     retryable: false,
   },
   UNKNOWN: {

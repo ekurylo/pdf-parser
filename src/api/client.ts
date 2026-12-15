@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { type ApiErrorCode, isApiErrorCode } from '../lib/apiErrors';
 import { AppError, type AppErrorCode } from '../lib/errors';
 import { CLIENT_TIMEOUT_MS } from '../lib/limits';
 import { type AnalysisResult, parseAnalysisResult } from '../lib/schema';
@@ -7,7 +8,10 @@ const errorBodySchema = z.object({
   error: z.object({ code: z.string(), details: z.string().nullable().optional() }),
 });
 
-const SERVER_CODES: Record<string, AppErrorCode> = {
+const SERVER_CODES: Record<ApiErrorCode, AppErrorCode> = {
+  FORBIDDEN_ORIGIN: 'CONFIG',
+  NOT_FOUND: 'CONFIG',
+  METHOD_NOT_ALLOWED: 'CONFIG',
   RATE_LIMITED: 'RATE_LIMITED',
   AI_UNAVAILABLE: 'AI_UNAVAILABLE',
   INVALID_AI_RESPONSE: 'INVALID_AI_RESPONSE',
@@ -28,7 +32,8 @@ async function readError(response: Response): Promise<AppError> {
   try {
     const parsed = errorBodySchema.safeParse(await response.json());
     if (parsed.success) {
-      const code = SERVER_CODES[parsed.data.error.code] ?? 'UNKNOWN';
+      const serverCode = parsed.data.error.code;
+      const code = isApiErrorCode(serverCode) ? SERVER_CODES[serverCode] : 'UNKNOWN';
       return new AppError(code, parsed.data.error.details ?? undefined);
     }
   } catch {

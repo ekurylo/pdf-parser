@@ -7,6 +7,7 @@ on:
       - 'worker/**'
       - 'src/lib/schema.ts'
       - 'src/lib/limits.ts'
+      - 'src/lib/apiErrors.ts'
       - 'package.json'
       - 'tsconfig*.json'
       - 'eslint.config.js'

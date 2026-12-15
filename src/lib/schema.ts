@@ -73,7 +73,6 @@ export type AiOutput = z.infer<typeof aiOutputSchema>;
 export type ModelOutput = z.infer<typeof modelOutputSchema>;
 export type AnalysisMeta = z.infer<typeof metaSchema>;
 export type AnalysisResult = z.infer<typeof analysisResultSchema>;
-export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
 export type ParseOutcome<T> = { ok: true; data: T } | { ok: false; error: string };
 
