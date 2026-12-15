@@ -1,4 +1,5 @@
 import { type AiOutput, type AnalysisResult, parseModelOutput } from '../../src/lib/schema';
+import { PRIMARY_RETRY_DELAYS_MS } from '../../src/lib/limits';
 import { ApiError } from './errors';
 import { buildRetryHint, buildUserPrompt } from './prompt';
 import { type ModelInput, type Provider, ProviderError } from './providers';
@@ -91,6 +92,14 @@ type Attempt =
   | { ok: false; kind: 'invalid'; reason: string }
   | { ok: false; kind: 'transport'; code: string };
 
+function isTransient(code: string): boolean {
+  return code !== 'rate_limited' && code !== 'timeout';
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function transportCode(error: unknown): string {
   if (error instanceof ProviderError) return error.code;
   if (error instanceof Error && error.name === 'TimeoutError') return 'timeout';
@@ -151,8 +160,8 @@ export interface AnalyzeDeps {
   now: () => Date;
 }
 
-// Maks. 2 wywołania modelu: błędna odpowiedź -> 1 ponowienie z podpowiedzią (brief);
-// awaria -> model zapasowy, a bez niego ponowienie, ale nie po 429 (wyczerpany limit).
+// Błędna odpowiedź -> 1 ponowienie z podpowiedzią (brief). Przejściowa awaria Gemini (503, sieć)
+// -> do 2 krótkich ponowień; 429 lub limit czasu -> od razu model zapasowy.
 export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promise<AnalysisResult> {
   const [primary, fallback] = deps.providers;
   if (primary === undefined) {
@@ -176,26 +185,33 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   };
 
   if (!canHandle(primary)) throw new ApiError('AI_UNAVAILABLE');
+  const failures: string[] = [];
+  const roleOf = (candidate: Provider) => (candidate === primary ? 'primary' : 'fallback');
+
   let provider = primary;
   let call = callFor(provider);
   let result = await attempt(provider, call.input);
 
-  const failures: string[] = [];
-  const roleOf = (candidate: Provider) => (candidate === primary ? 'primary' : 'fallback');
+  for (const delay of PRIMARY_RETRY_DELAYS_MS) {
+    if (result.ok || result.kind !== 'transport' || !isTransient(result.code)) break;
+    failures.push(`primary:${result.code}`);
+    await sleep(delay);
+    result = await attempt(provider, call.input);
+  }
 
   if (!result.ok) {
     if (result.kind === 'invalid') {
       call = callFor(provider, buildRetryHint(result.reason));
+      result = await attempt(provider, call.input);
     } else {
-      failures.push(`${roleOf(provider)}:${result.code}`);
-      if (fallback !== undefined && canHandle(fallback)) {
-        provider = fallback;
-        call = callFor(provider);
-      } else if (result.code === 'rate_limited') {
+      failures.push(`primary:${result.code}`);
+      if (fallback === undefined || !canHandle(fallback)) {
         throw new ApiError('AI_UNAVAILABLE', failures.join(' · '));
       }
+      provider = fallback;
+      call = callFor(provider);
+      result = await attempt(provider, call.input);
     }
-    result = await attempt(provider, call.input);
   }
 
   if (!result.ok) {

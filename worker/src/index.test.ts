@@ -318,7 +318,11 @@ describe('analiza', () => {
   });
 
   it('przełącza się na zapasowego dostawcę, gdy główny nie odpowiada', async () => {
-    const fetchMock = mockFetch(new Response('upstream error', { status: 500 }));
+    const fetchMock = mockFetch(
+      new Response('upstream error', { status: 500 }),
+      new Response('upstream error', { status: 503 }),
+      new Response('upstream error', { status: 503 }),
+    );
     const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
     const request = { ...documentRequest, images: [{ page: 2, data: 'AAAA' }] };
     const response = await worker.fetch(post(request), env({ AI: ai }));
@@ -328,8 +332,23 @@ describe('analiza', () => {
     expect(body.result.meta.model).toBe('fallback-test');
     expect(body.result.meta.ocrPages).toEqual([]);
     expect(body.result.meta.warnings.join(' ')).toContain('skanów');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Najpierw dwa krótkie ponowienia Gemini, dopiero potem model zapasowy.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(ai.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('po przejściowym 503 ponawia Gemini i nie używa modelu zapasowego', async () => {
+    const fetchMock = mockFetch(
+      new Response('overloaded', { status: 503 }),
+      geminiReply(aiOutput()),
+    );
+    const ai = { run: vi.fn() };
+    const response = await worker.fetch(post(documentRequest), env({ AI: ai }));
+    const body = await response.json<ResultBody>();
+    expect(response.status).toBe(200);
+    expect(body.result.meta.model).toBe('gemini-test');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(ai.run).not.toHaveBeenCalled();
   });
 
   it('zapasowy model dostaje przycięty tekst, ale ze znacznikiem końca; wynik to zaznacza', async () => {
@@ -348,7 +367,11 @@ describe('analiza', () => {
   });
 
   it('nie wysyła samych skanów do modelu, który nie czyta obrazów', async () => {
-    mockFetch(new Response('upstream error', { status: 500 }), geminiReply('zły'));
+    mockFetch(
+      new Response('upstream error', { status: 500 }),
+      geminiReply('zły'),
+      geminiReply('zły'),
+    );
     const ai = { run: vi.fn().mockResolvedValue({ response: aiOutput() }) };
     const request = { ...documentRequest, text: '', images: [{ page: 1, data: 'AAAA' }] };
     const response = await worker.fetch(post(request), env({ AI: ai }));
@@ -371,7 +394,7 @@ describe('analiza', () => {
       mockFetch(new Error('network down'), new Error('network down'));
       const ai = { run: vi.fn().mockReturnValue(new Promise(() => undefined)) };
       const pending = worker.fetch(post(documentRequest), env({ AI: ai }));
-      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS + 10);
+      await vi.advanceTimersByTimeAsync(FALLBACK_TIMEOUT_MS + 5_000);
       const response = await pending;
       expect(response.status).toBe(503);
     } finally {

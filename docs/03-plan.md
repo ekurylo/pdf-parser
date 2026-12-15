@@ -23,10 +23,10 @@ Funkcje SHOULD/COULD są odcinalne bez ruszania MUST: fragmenty (`lib/text.ts`),
 
 ## Ryzyka
 
-| Ryzyko                                               | Prawdopodobieństwo | Plan B                                                                                 |
-| ---------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| Zły identyfikator modelu / nazwa pola schematu       | średnie            | Zmiana `GEMINI_MODEL` w `wrangler.jsonc`; walidacja Zod działa niezależnie             |
-| Blokada regionalna Gemini z sieci Cloudflare         | niskie–średnie     | Automatyczny dostawca zapasowy (Workers AI)                                            |
-| Rate Limiting binding niedostępny na darmowym planie | wystąpiło          | Binding nic nie blokował na produkcji — zastąpiony licznikiem w Durable Object         |
-| Wyczerpanie darmowego limitu w trakcie oceny         | niskie             | 8 żądań/min/IP, 12/min łącznie, 200/dzień; maks. 2 wywołania modelu; zapasowy dostawca |
-| Przekroczenie 30 s                                   | niskie             | Model klasy „flash-lite", jedno żądanie dla typowych dokumentów                        |
+| Ryzyko                                               | Prawdopodobieństwo | Plan B                                                                                                         |
+| ---------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Zły identyfikator modelu / nazwa pola schematu       | średnie            | Zmiana `GEMINI_MODEL` w `wrangler.jsonc`; walidacja Zod działa niezależnie                                     |
+| Blokada regionalna Gemini z sieci Cloudflare         | niskie–średnie     | Automatyczny dostawca zapasowy (Workers AI)                                                                    |
+| Rate Limiting binding niedostępny na darmowym planie | wystąpiło          | Binding nic nie blokował na produkcji — zastąpiony licznikiem w Durable Object                                 |
+| Wyczerpanie darmowego limitu w trakcie oceny         | niskie             | 8 żądań/min/IP, 12/min łącznie, 200/dzień; ponowienia tylko przy błędnej odpowiedzi lub 503; zapasowy dostawca |
+| Przekroczenie 30 s                                   | niskie             | Model klasy „flash-lite", jedno żądanie dla typowych dokumentów                                                |

@@ -18,7 +18,10 @@ Najważniejsze decyzje:
    zeskanowanych stron. Mniejsze żądania, prostszy backend, mniej danych u dostawcy.
 2. **Jeden schemat Zod** (`src/lib/schema.ts`) importują frontend i Worker.
 3. **Model nie wypełnia `fileName` ani `pages`** — zna je kod, więc model nie ma czego zgadywać.
-4. **Maksymalnie 2 wywołania modelu na żądanie** — przewidywalny czas i koszt.
+4. **Ponowienia:** błędna odpowiedź modelu → 1 ponowienie z podpowiedzią (brief). Przejściowa awaria
+   Gemini (503, sieć) → do 2 krótkich ponowień, potem model zapasowy; 429 lub limit czasu → od razu
+   model zapasowy. Na produkcji Gemini zwracał 503 w ok. połowie żądań, a model zapasowy nie zdążał
+   przeanalizować całej umowy.
 5. **Bez routera** — jeden widok sterowany maszyną stanów.
 
 ## Wymagania funkcjonalne
