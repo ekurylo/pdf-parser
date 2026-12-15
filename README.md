@@ -52,18 +52,18 @@ Details: [research](docs/01-research.md) · [specification](docs/02-spec.md) ·
 
 ## Scope
 
-| ID   | Feature                                      | Status                                     |
-| ---- | -------------------------------------------- | ------------------------------------------ |
-| F-01 | PDF upload (drag & drop, validation)         | ✅                                         |
-| F-02 | Text extraction                              | ✅                                         |
-| F-03 | 3–5 sentence summary                         | ✅                                         |
-| F-04 | Structured data validated against the schema | ✅                                         |
-| F-05 | Result view, JSON preview, `.json` export    | ✅                                         |
-| F-06 | States: loading, error with retry, empty     | ✅                                         |
-| F-07 | Public demo on GitHub Pages                  | ⏳ after deployment (docs/05-wdrozenie.md) |
-| F-08 | Long documents (chunks + merge)              | ✅                                         |
-| F-09 | Analysis history (localStorage)              | ✅                                         |
-| F-10 | OCR of scanned pages (up to 3)               | ✅                                         |
+| ID   | Feature                                      | Status                                   |
+| ---- | -------------------------------------------- | ---------------------------------------- |
+| F-01 | PDF upload (drag & drop, validation)         | ✅                                       |
+| F-02 | Text extraction                              | ✅                                       |
+| F-03 | 3–5 sentence summary                         | ✅                                       |
+| F-04 | Structured data validated against the schema | ✅                                       |
+| F-05 | Result view, JSON preview, `.json` export    | ✅                                       |
+| F-06 | States: loading, error with retry, empty     | ✅                                       |
+| F-07 | Public demo on GitHub Pages                  | ✅ https://ekurylo.github.io/pdf-parser/ |
+| F-08 | Long documents (chunks + merge)              | ✅                                       |
+| F-09 | Analysis history (localStorage)              | ✅                                       |
+| F-10 | OCR of scanned pages (up to 3)               | ✅                                       |
 
 ## Security
 
