@@ -1,88 +1,89 @@
 # PDF Insight
 
-Aplikacja webowa, która wczytuje plik PDF, tworzy krótkie podsumowanie i zamienia treść
-w uporządkowane dane JSON.
+A web app that reads a PDF, writes a short summary and turns the content into structured JSON.
 
 - **Demo:** https://ekurylo.github.io/pdf-parser/
-- **Dziennik pracy z AI:** [AI_LOG.md](AI_LOG.md)
-- **Dokumentacja projektu:** [docs/](docs/)
+- **AI work log:** [AI_LOG.md](AI_LOG.md)
+- **Project docs (in Polish):** [docs/](docs/)
 
-![Widok wyniku analizy](docs/screenshot.png)
+The interface and its messages are in Polish, as the brief requires.
 
-## Jak to działa
+![Analysis result view](docs/screenshot.png)
 
-1. **Wgranie PDF** — drag & drop lub wybór pliku; tylko PDF, maks. 10 MB.
-2. **Odczyt tekstu** — w przeglądarce (pdf.js). Sam plik PDF nie jest nigdzie wysyłany.
-3. **Analiza AI** — tekst (i obrazy zeskanowanych stron) trafia przez backend do modelu językowego.
-4. **Wynik** — podsumowanie, dane strukturalne, podgląd JSON i pobranie pliku `.json`.
+## How it works
 
-## Architektura
+1. **Upload** — drag & drop or file picker; PDF only, up to 10 MB.
+2. **Text extraction** — in the browser (pdf.js). The PDF file itself is never uploaded.
+3. **AI analysis** — the text (and images of scanned pages) goes through the backend to a language model.
+4. **Result** — summary, structured data, JSON preview and `.json` download.
+
+## Architecture
 
 ```
-React SPA (GitHub Pages) ──POST /analyze──▶ Cloudflare Worker ──▶ Gemini (główny)
-  pdf.js · Zod · localStorage                CORS · limity · Zod     Workers AI (zapasowy)
-                                             klucz API w sekrecie
+React SPA (GitHub Pages) ──POST /analyze──▶ Cloudflare Worker ──▶ Gemini (primary)
+  pdf.js · Zod · localStorage                CORS · limits · Zod     Workers AI (fallback)
+                                             API key in a secret
 ```
 
-| Warstwa  | Technologia                                     | Katalog                                |
-| -------- | ----------------------------------------------- | -------------------------------------- |
-| Frontend | React 19, Vite 8, TypeScript strict, zwykły CSS | `src/components`, `src/lib`, `src/api` |
-| Backend  | Cloudflare Workers (TypeScript)                 | `worker/src`                           |
-| Schemat  | Zod 4 — jeden plik dla frontu i backendu        | `src/lib/schema.ts`                    |
-| Testy    | Vitest                                          | `*.test.ts`                            |
-| CI/CD    | GitHub Actions: lint › test › build › deploy    | `.github/workflows`                    |
+| Layer    | Technology                                               | Folder                                 |
+| -------- | -------------------------------------------------------- | -------------------------------------- |
+| Frontend | React 19, Vite 8, TypeScript strict, plain CSS           | `src/components`, `src/lib`, `src/api` |
+| Backend  | Cloudflare Workers (TypeScript)                          | `worker/src`                           |
+| Schema   | Zod 4 — one file shared by frontend and backend          | `src/lib/schema.ts`                    |
+| Tests    | Vitest                                                   | `*.test.ts` next to each module        |
+| CI/CD    | GitHub Actions: lint › typecheck › test › build › deploy | `.github/workflows`                    |
 
-### Podjęte decyzje
+### Decisions
 
-| Decyzja                                         | Dlaczego                                                                                  |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Tekst wyciągamy w przeglądarce, nie na serwerze | Plik nie opuszcza urządzenia; małe żądania; backend pozostaje prostym proxy               |
-| Jeden schemat Zod dla obu stron                 | Kontrakt nie może się rozjechać; walidacja w Workerze **i** przed wyświetleniem           |
-| `fileName` i `pages` dopisuje kod, nie model    | Model nie zgaduje tego, czego nie widzi                                                   |
-| Maks. 2 wywołania modelu na żądanie             | Wymóg „1 ponowna próba", przewidywalny czas (< 30 s) i zużycie darmowych limitów          |
-| Gemini Flash-Lite + zapasowo Workers AI         | Cały dokument w jednym żądaniu, odczyt skanów, darmowy plan; zapas bez dodatkowego klucza |
-| Skany czyta model, nie tesseract.js             | Lepsza jakość po polsku, brak ~6 MB do pobrania w przeglądarce                            |
-| Brak routera                                    | Jeden widok = brak problemu 404 na GitHub Pages                                           |
-| Zwykły CSS zamiast frameworka                   | Mniej zależności, każdą linijkę da się wyjaśnić                                           |
+| Decision                                         | Why                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Text is extracted in the browser, not the server | The file never leaves the device; requests stay small; the backend stays a thin proxy |
+| One Zod schema for both sides                    | The contract cannot drift; validated in the Worker **and** before display             |
+| `fileName` and `pages` are set by code           | The model does not guess what it cannot see                                           |
+| At most 2 model calls per request                | The brief's "1 retry" rule, predictable time (< 30 s) and free-tier usage             |
+| Gemini Flash-Lite, Workers AI as fallback        | Whole document in one request, reads scans, free tier; fallback needs no extra key    |
+| Scans are read by the model, not tesseract.js    | Better Polish OCR, no ~6 MB download in the browser                                   |
+| No router                                        | One view, so no 404 problem on GitHub Pages                                           |
+| Plain CSS, no framework                          | Fewer dependencies; every line can be explained                                       |
 
-Szczegóły: [research](docs/01-research.md) · [specyfikacja](docs/02-spec.md) ·
-[plan](docs/03-plan.md) · [projekt UI](docs/04-design.md) ·
-[dopracowanie UI](docs/06-design-polish.md) · [struktura](docs/07-structure.md).
+Details: [research](docs/01-research.md) · [specification](docs/02-spec.md) ·
+[plan](docs/03-plan.md) · [UI design](docs/04-design.md) ·
+[UI polish](docs/06-design-polish.md) · [project structure](docs/07-structure.md).
 
-## Zakres
+## Scope
 
-| ID   | Funkcja                                     | Status                                 |
-| ---- | ------------------------------------------- | -------------------------------------- |
-| F-01 | Wgrywanie PDF (drag & drop, walidacja)      | ✅                                     |
-| F-02 | Odczyt tekstu                               | ✅                                     |
-| F-03 | Podsumowanie 3–5 zdań                       | ✅                                     |
-| F-04 | Dane strukturalne walidowane schematem      | ✅                                     |
-| F-05 | Widok, podgląd JSON, eksport `.json`        | ✅                                     |
-| F-06 | Stany: ładowanie, błąd z ponowieniem, pusty | ✅                                     |
-| F-07 | Publiczne demo na GitHub Pages              | ⏳ po wdrożeniu (docs/05-wdrozenie.md) |
-| F-08 | Długie dokumenty (fragmenty + łączenie)     | ✅                                     |
-| F-09 | Historia analiz (localStorage)              | ✅                                     |
-| F-10 | OCR skanów (do 3 stron)                     | ✅                                     |
+| ID   | Feature                                      | Status                                     |
+| ---- | -------------------------------------------- | ------------------------------------------ |
+| F-01 | PDF upload (drag & drop, validation)         | ✅                                         |
+| F-02 | Text extraction                              | ✅                                         |
+| F-03 | 3–5 sentence summary                         | ✅                                         |
+| F-04 | Structured data validated against the schema | ✅                                         |
+| F-05 | Result view, JSON preview, `.json` export    | ✅                                         |
+| F-06 | States: loading, error with retry, empty     | ✅                                         |
+| F-07 | Public demo on GitHub Pages                  | ⏳ after deployment (docs/05-wdrozenie.md) |
+| F-08 | Long documents (chunks + merge)              | ✅                                         |
+| F-09 | Analysis history (localStorage)              | ✅                                         |
+| F-10 | OCR of scanned pages (up to 3)               | ✅                                         |
 
-## Bezpieczeństwo
+## Security
 
-- Klucz API istnieje wyłącznie jako sekret Workera (`wrangler secret put`) — nie ma go w kodzie,
-  w buildzie frontendu ani w historii Git.
-- CORS ograniczony do domeny demo; żądania bez nagłówka `Origin` są odrzucane. CORS chroni przed
-  innymi stronami w przeglądarce, ale skrypt może podrobić `Origin` — dlatego kwotę AI chronią limity.
-- Limity: 8 żądań/min na IP (długi dokument to do 7 żądań) i 12 żądań/min łącznie, rozmiar pliku (10 MB), rozmiar żądania (czytany
-  strumieniowo, z przerwaniem po limicie), długość tekstu — także w trybie łączenia fragmentów — liczba
-  fragmentów i obrazów.
-- Do odpowiedzi API nie trafia treść błędów dostawcy AI; pola spoza schematu dopisane przez model są
-  usuwane przy walidacji, zanim wynik zobaczy użytkownik.
-- Prompt injection: treść PDF jest przekazywana jako dane w losowo oznaczonym bloku; model ma
-  zakaz wykonywania poleceń z dokumentu; wykrytą próbę pokazujemy użytkownikowi.
-- Brak `dangerouslySetInnerHTML`; wszystko, co pochodzi z PDF, React renderuje jako tekst.
-- Przed wgraniem pliku użytkownik widzi informację, że treść trafia do API AI.
+- The API key exists only as a Worker secret (`wrangler secret put`). It is not in the code, the
+  frontend build or the Git history.
+- CORS is limited to the demo domain; requests without an `Origin` header are rejected. CORS stops
+  other sites in a browser, but a script can fake `Origin`, so rate limits protect the AI quota.
+- Limits: 8 requests/min per IP (a long document is up to 7 requests) and 12 requests/min in total;
+  file size (10 MB); request size (read as a stream and cut off at the limit); text length, also in
+  chunk-merge mode; number of chunks and images.
+- Error text from the AI provider never reaches API responses. Fields the model adds outside the
+  schema are stripped during validation, before the user sees the result.
+- Prompt injection: the PDF content is passed as data inside a randomly tagged block, the model is
+  told never to follow instructions from the document, and a detected attempt is shown to the user.
+- No `dangerouslySetInnerHTML`; React renders everything that comes from the PDF as text.
+- Before uploading, the user sees a notice that the content is sent to an AI API.
 
-## Uruchomienie lokalne
+## Running locally
 
-Wymagania: Node.js 22+, konto Cloudflare (darmowe), klucz Gemini (darmowy).
+Requirements: Node.js 22+, a free Cloudflare account, a free Gemini API key.
 
 ```bash
 npm install
@@ -90,7 +91,7 @@ cp .env.example .env
 cp worker/.dev.vars.example worker/.dev.vars
 ```
 
-Uzupełnij `GEMINI_API_KEY` w `worker/.dev.vars`, a potem w dwóch terminalach:
+Put your `GEMINI_API_KEY` in `worker/.dev.vars`, then run in two terminals:
 
 ```bash
 npm run dev:worker
@@ -100,47 +101,46 @@ npm run dev:worker
 npm run dev
 ```
 
-### Zmienne środowiskowe
+### Environment variables
 
-| Zmienna           | Gdzie                                | Opis                                            |
-| ----------------- | ------------------------------------ | ----------------------------------------------- |
-| `VITE_API_URL`    | `.env` / zmienna repozytorium GitHub | Adres Workera (to nie jest sekret)              |
-| `BASE_PATH`       | build (ustawia workflow)             | Podkatalog GitHub Pages, np. `/pdf-parser/`     |
-| `GEMINI_API_KEY`  | sekret Workera / `worker/.dev.vars`  | Klucz Google AI Studio — **tylko backend**      |
-| `ALLOWED_ORIGINS` | `worker/wrangler.jsonc`              | Dozwolone originy CORS, rozdzielone przecinkami |
-| `GEMINI_MODEL`    | `worker/wrangler.jsonc`              | Identyfikator modelu głównego                   |
-| `FALLBACK_MODEL`  | `worker/wrangler.jsonc`              | Identyfikator modelu zapasowego (Workers AI)    |
+| Variable          | Where                               | Description                                 |
+| ----------------- | ----------------------------------- | ------------------------------------------- |
+| `VITE_API_URL`    | `.env` / GitHub repository variable | Worker URL (not a secret)                   |
+| `BASE_PATH`       | build (set by the workflow)         | GitHub Pages subfolder, e.g. `/pdf-parser/` |
+| `GEMINI_API_KEY`  | Worker secret / `worker/.dev.vars`  | Google AI Studio key — **backend only**     |
+| `ALLOWED_ORIGINS` | `worker/wrangler.jsonc`             | Allowed CORS origins, comma-separated       |
+| `GEMINI_MODEL`    | `worker/wrangler.jsonc`             | Primary model ID                            |
+| `FALLBACK_MODEL`  | `worker/wrangler.jsonc`             | Fallback model ID (Workers AI)              |
 
-### Polecenia
+### Commands
 
-| Polecenie           | Działanie                  |
-| ------------------- | -------------------------- |
-| `npm run lint`      | ESLint + Prettier          |
-| `npm run typecheck` | TypeScript strict          |
-| `npm test`          | Testy jednostkowe (Vitest) |
-| `npm run build`     | Build produkcyjny          |
+| Command             | What it does        |
+| ------------------- | ------------------- |
+| `npm run lint`      | ESLint + Prettier   |
+| `npm run typecheck` | TypeScript strict   |
+| `npm test`          | Unit tests (Vitest) |
+| `npm run build`     | Production build    |
 
-Wdrożenie krok po kroku: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
+Step-by-step deployment: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
 
-## Znane ograniczenia
+## Known limitations
 
-- **Darmowe limity API.** Przy dużym ruchu analiza może chwilowo zwrócić błąd „zbyt wiele żądań".
-  Limit dzienny nie jest liczony po naszej stronie (wymagałby bazy danych): uporczywe nadużycie z wielu
-  adresów IP może wyczerpać dzienną kwotę dostawcy do jej odnowienia.
-- **Liczba zdań podsumowania** jest liczona w przybliżeniu (skróty typu „r." czy „S.A.") — wynik spoza
-  3–5 zdań dostaje ostrzeżenie, a nie odrzucenie.
-- **Model zapasowy** dostaje maks. 30 tys. znaków tekstu i nie czyta skanów; dokument złożony
-  wyłącznie ze skanów wymaga modelu głównego.
-- **Dane na darmowym planie dostawcy** mogą być wykorzystywane do ulepszania jego usług — nie wgrywaj
-  dokumentów poufnych.
-- **Skany:** odczytujemy maks. 3 zeskanowane strony na dokument; model zapasowy nie czyta obrazów.
-- **Bardzo długie dokumenty:** analizujemy maks. 6 fragmentów po 40 tys. znaków (ok. 100 stron);
-  resztę pomijamy i informujemy o tym w wyniku.
-- **Tabele i układy wielokolumnowe:** tekst jest odczytywany liniami, więc złożone tabele mogą
-  stracić strukturę kolumn.
-- **Usuwanie nagłówków i stopek** porównuje linie po zamianie cyfr na `#`; linia identyczna na
-  ≥ 60% stron (poza cyframi) zostanie pominięta.
-- **Ochrona przed prompt injection** ogranicza ryzyko, ale go nie eliminuje — wynik AI zawsze
-  warto zweryfikować.
-- **Limit żądań** liczony jest per lokalizacja Cloudflare i jest przybliżony.
-- **Hasła:** pliki PDF zabezpieczone hasłem nie są obsługiwane.
+- **Free API limits.** Under heavy traffic an analysis may briefly fail with "too many requests".
+  There is no daily cap on our side (it would need a database), so persistent abuse from many IP
+  addresses can use up the provider's daily quota until it resets.
+- **Summary sentence count** is approximate (abbreviations such as "r." or "S.A."). A summary
+  outside 3–5 sentences gets a warning, not a rejection.
+- **The fallback model** gets at most 30,000 characters of text and cannot read scans; a document
+  made only of scans needs the primary model.
+- **Data on the provider's free tier** may be used to improve its services — do not upload
+  confidential documents.
+- **Scans:** at most 3 scanned pages per document are read.
+- **Very long documents:** at most 6 chunks of 40,000 characters (about 100 pages) are analysed;
+  the rest is skipped and the result says so.
+- **Tables and multi-column layouts:** text is read line by line, so complex tables can lose their
+  column structure.
+- **Header and footer removal** compares lines after replacing digits with `#`; a line that repeats
+  on ≥ 60% of pages (digits aside) is dropped.
+- **Prompt-injection protection** reduces the risk but does not remove it — always check AI output.
+- **Rate limits** are counted per Cloudflare location and are approximate.
+- **Passwords:** password-protected PDFs are not supported.
