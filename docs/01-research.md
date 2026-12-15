@@ -72,7 +72,7 @@ Ryzyka Gemini i zabezpieczenia:
 | PDF         | `pdfjs-dist` 6 (build `legacy`)         | Build nowoczesny używa API bez polyfilli; worker importowany przez `?url`                                                     |
 | Walidacja   | Zod 4                                   | `z.object` usuwa pola spoza schematu (dodatkowe pola deklarujemy jawnie, np. `meta`), `z.iso.date()` = realne daty kalendarza |
 | Backend     | Cloudflare Workers (plan darmowy)       | 100 tys. żądań/dzień; czas oczekiwania na `fetch` nie liczy się do CPU                                                        |
-| Limit żądań | Rate Limiting binding (`ratelimits`)    | Okres 10 lub 60 s; dostępność na planie darmowym **[do weryfikacji]**                                                         |
+| Limit żądań | Durable Object (licznik)                | Rate Limiting binding na produkcji nie zablokował 25 żądań — zastąpiony dokładnym licznikiem                                  |
 | Style       | Zwykły CSS + zmienne                    | Jeden plik, zero zależności, łatwy do wyjaśnienia                                                                             |
 | Fonty       | `@fontsource-variable/*`                | Hostowane lokalnie — brak zapytań do Google Fonts                                                                             |
 | Testy       | Vitest 5 (+ jsdom)                      | Schemat, limity, CORS, ponowna próba, prompt injection                                                                        |

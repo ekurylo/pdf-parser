@@ -71,7 +71,8 @@ Details: [research](docs/01-research.md) · [specification](docs/02-spec.md) ·
   frontend build or the Git history.
 - CORS is limited to the demo domain; requests without an `Origin` header are rejected. CORS stops
   other sites in a browser, but a script can fake `Origin`, so rate limits protect the AI quota.
-- Limits: 8 requests/min per IP (a long document is up to 7 requests) and 12 requests/min in total;
+- Limits, counted exactly by a single Durable Object: 8 requests/min per IP (a long document is up to
+  7 requests), 12 requests/min in total and 200 requests per day for the whole demo;
   file size (10 MB); request size (read as a stream and cut off at the limit); text length, also in
   chunk-merge mode; number of chunks and images.
 - Error text from the AI provider never reaches API responses. Fields the model adds outside the
@@ -126,8 +127,7 @@ Step-by-step deployment: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
 ## Known limitations
 
 - **Free API limits.** Under heavy traffic an analysis may briefly fail with "too many requests".
-  There is no daily cap on our side (it would need a database), so persistent abuse from many IP
-  addresses can use up the provider's daily quota until it resets.
+  The demo stops at 200 analyses per day (UTC) so the free quota lasts for the whole review period.
 - **Summary sentence count** is approximate (abbreviations such as "r." or "S.A."). A summary
   outside 3–5 sentences gets a warning, not a rejection.
 - **The fallback model** gets at most 30,000 characters of text and cannot read scans; a document
@@ -142,5 +142,6 @@ Step-by-step deployment: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
 - **Header and footer removal** compares lines after replacing digits with `#`; a line that repeats
   on ≥ 60% of pages (digits aside) is dropped.
 - **Prompt-injection protection** reduces the risk but does not remove it — always check AI output.
-- **Rate limits** are counted per Cloudflare location and are approximate.
+- **If the request counter is unavailable**, the demo keeps working without it (fail-open); size and
+  text limits still apply.
 - **Passwords:** password-protected PDFs are not supported.

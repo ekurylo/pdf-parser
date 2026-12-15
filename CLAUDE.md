@@ -54,6 +54,8 @@ Aplikacja: PDF → krótkie podsumowanie + dane JSON zgodne ze schematem. Zadani
 - Schemat używa `z.object` (usuwa nieznane pola). Nowe pole wyniku trzeba DODAĆ do schematu, inaczej
   zniknie po walidacji — także z historii w `localStorage`.
 - Treść błędów dostawcy AI nie może trafić do `ApiError.details` (to idzie do przeglądarki).
+- Rate Limiting binding Cloudflare liczy lokalnie i na produkcji nic nie blokował — limity liczy
+  Durable Object `RateLimiterObject` (`worker/src/limiter.ts`).
 
 ## Definicja ukończenia zmiany
 
