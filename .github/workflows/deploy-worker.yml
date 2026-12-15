@@ -8,6 +8,9 @@ on:
       - 'src/lib/schema.ts'
       - 'src/lib/limits.ts'
       - 'package.json'
+      - 'tsconfig*.json'
+      - 'eslint.config.js'
+      - '.prettierrc.json'
       - 'package-lock.json'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:

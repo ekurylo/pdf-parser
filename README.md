@@ -69,7 +69,7 @@ Szczegóły: [research](docs/01-research.md) · [specyfikacja](docs/02-spec.md) 
   w buildzie frontendu ani w historii Git.
 - CORS ograniczony do domeny demo; żądania bez nagłówka `Origin` są odrzucane. CORS chroni przed
   innymi stronami w przeglądarce, ale skrypt może podrobić `Origin` — dlatego kwotę AI chronią limity.
-- Limity: 5 żądań/min na IP i 12 żądań/min łącznie, rozmiar pliku (10 MB), rozmiar żądania (czytany
+- Limity: 8 żądań/min na IP (długi dokument to do 7 żądań) i 12 żądań/min łącznie, rozmiar pliku (10 MB), rozmiar żądania (czytany
   strumieniowo, z przerwaniem po limicie), długość tekstu — także w trybie łączenia fragmentów — liczba
   fragmentów i obrazów.
 - Do odpowiedzi API nie trafia treść błędów dostawcy AI; pola spoza schematu dopisane przez model są

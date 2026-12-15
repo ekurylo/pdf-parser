@@ -57,7 +57,7 @@ Błąd: `{ "error": { "code": "…", "message": "…po polsku…", "details": "�
 | `FORBIDDEN_ORIGIN`     | 403  | Brak nagłówka `Origin` lub origin spoza listy              |
 | `INVALID_REQUEST`      | 400  | Ciało żądania niezgodne ze schematem (nadmiarowe pola też) |
 | `PAYLOAD_TOO_LARGE`    | 413  | Ciało > 3,5 MB                                             |
-| `RATE_LIMITED`         | 429  | > 5 żądań/min z jednego IP lub > 12 żądań/min łącznie      |
+| `RATE_LIMITED`         | 429  | > 8 żądań/min z jednego IP lub > 12 żądań/min łącznie      |
 | `INVALID_AI_RESPONSE`  | 502  | Dwie kolejne odpowiedzi modelu nie przeszły walidacji      |
 | `AI_UNAVAILABLE`       | 503  | Żaden dostawca nie odpowiedział                            |
 | `SERVER_MISCONFIGURED` | 500  | Brak klucza i brak zapasowego dostawcy                     |
@@ -99,7 +99,7 @@ próba 2
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wyciek klucza API            | Klucz wyłącznie jako sekret Workera; nagłówek `x-goog-api-key` (nie URL); test sprawdza, że nie ma go w odpowiedzi; `.env` i `.dev.vars` w `.gitignore`                                   |
 | Użycie API z obcej strony    | CORS z listą originów (nigdy `*`), odrzucanie żądań bez `Origin`                                                                                                                          |
-| Nadużycie darmowych limitów  | 5 żądań/min/IP i 12/min łącznie, brak ponowienia po 429 od dostawcy, limit rozmiaru ciała, limit długości tekstu, liczby fragmentów i obrazów; maks. 2 wywołania modelu na żądanie        |
+| Nadużycie darmowych limitów  | 8 żądań/min/IP i 12/min łącznie, brak ponowienia po 429 od dostawcy, limit rozmiaru ciała, limit długości tekstu, liczby fragmentów i obrazów; maks. 2 wywołania modelu na żądanie        |
 | Prompt injection             | Treść jako dane w znacznikach z losowym identyfikatorem; reguły w prompcie systemowym; structured output; heurystyka i flaga modelu → ostrzeżenie; walidacja Zod ogranicza kształt wyniku |
 | XSS z treści PDF             | React renderuje tekst jako tekst; brak `dangerouslySetInnerHTML`; JSON w `<pre>` jako tekst                                                                                               |
 | Zmanipulowany `localStorage` | Historia walidowana tym samym schematem co odpowiedź API                                                                                                                                  |
