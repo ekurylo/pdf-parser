@@ -144,8 +144,9 @@ Step-by-step deployment: [docs/05-wdrozenie.md](docs/05-wdrozenie.md).
   the rest is skipped and the result says so.
 - **Tables and multi-column layouts:** text is read line by line, so complex tables can lose their
   column structure.
-- **Header and footer removal** compares lines after replacing digits with `#`; a line that repeats
-  on ≥ 60% of pages (digits aside) is dropped.
+- **Header and footer removal** looks only at the first and last two lines of each page: a line
+  there that repeats on ≥ 60% of pages (digits aside) is dropped. Repeated content in the middle of
+  pages is kept.
 - **Prompt-injection protection** reduces the risk but does not remove it — always check AI output.
 - **If the request counter is unavailable**, the demo keeps working without it (fail-open); size and
   text limits still apply.

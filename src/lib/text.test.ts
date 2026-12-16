@@ -13,6 +13,19 @@ describe('stripRepeatedLines', () => {
     expect(stripped.join('\n')).not.toContain('z 5');
   });
 
+  it('zostawia treść o powtarzalnej budowie w środku stron (np. wiersze raportu)', () => {
+    const pages = Array.from(
+      { length: 6 },
+      (_, index) =>
+        `Raport 2026\nCzęść ${['A', 'B', 'C', 'D', 'E', 'F'][index]} raportu\nOddział ${index + 1}: przychody ${index * 1000} zł\nOddział ${index + 7}: przychody ${index * 2000} zł\nWnioski dla strony ${index + 1} są inne niż pozostałe\nStrona ${index + 1}`,
+    );
+    const stripped = stripRepeatedLines(pages).join('\n');
+    expect(stripped).not.toContain('Raport 2026');
+    expect(stripped).not.toContain('Strona 6');
+    expect(stripped).toContain('Oddział 1: przychody 0 zł');
+    expect(stripped).toContain('Oddział 12: przychody 10000 zł');
+  });
+
   it('nie rusza krótkich dokumentów', () => {
     const pages = ['Nagłówek\nA', 'Nagłówek\nB'];
     expect(stripRepeatedLines(pages)).toEqual(pages);

@@ -1,22 +1,36 @@
-import { CHUNK_CHARS, MAX_CHUNKS } from './limits';
+import { CHUNK_CHARS, HEADER_FOOTER_LINES, MAX_CHUNKS } from './limits';
 
+// Nagłówki i stopki stoją na brzegach strony: sprawdzamy tylko kilka pierwszych i ostatnich linii,
+// żeby nie usuwać treści, która na wielu stronach ma podobną budowę (np. wiersze raportu).
 export function stripRepeatedLines(pageTexts: string[]): string[] {
   if (pageTexts.length < 4) return pageTexts;
 
   const normalize = (line: string): string => line.trim().replace(/\d+/g, '#');
+  const edgeIndexes = (lines: string[]): Set<number> => {
+    const filled = lines.flatMap((line, index) => (line.trim() === '' ? [] : [index]));
+    return new Set([
+      ...filled.slice(0, HEADER_FOOTER_LINES),
+      ...filled.slice(-HEADER_FOOTER_LINES),
+    ]);
+  };
+
+  const pages = pageTexts.map((pageText) => {
+    const lines = pageText.split('\n');
+    return { lines, edges: edgeIndexes(lines) };
+  });
+
   const counts = new Map<string, number>();
-  for (const pageText of pageTexts) {
-    const unique = new Set(pageText.split('\n').map(normalize));
+  for (const { lines, edges } of pages) {
+    const unique = new Set([...edges].map((index) => normalize(lines[index] ?? '')));
     for (const line of unique) {
       if (line.length >= 4) counts.set(line, (counts.get(line) ?? 0) + 1);
     }
   }
 
   const threshold = Math.ceil(pageTexts.length * 0.6);
-  return pageTexts.map((pageText) =>
-    pageText
-      .split('\n')
-      .filter((line) => (counts.get(normalize(line)) ?? 0) < threshold)
+  return pages.map(({ lines, edges }) =>
+    lines
+      .filter((line, index) => !edges.has(index) || (counts.get(normalize(line)) ?? 0) < threshold)
       .join('\n'),
   );
 }

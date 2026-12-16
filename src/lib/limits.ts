@@ -12,6 +12,9 @@ export const MAX_IMAGE_BASE64_CHARS = 900_000;
 
 export const MAX_BODY_BYTES = 3_500_000;
 
+// Tyle linii z góry i z dołu strony sprawdzamy jako możliwy nagłówek lub stopkę.
+export const HEADER_FOOTER_LINES = 2;
+
 // Strona z mniejszą liczbą znaków tekstu jest traktowana jako skan.
 export const SCAN_TEXT_THRESHOLD = 20;
 
